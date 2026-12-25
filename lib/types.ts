@@ -23,6 +23,10 @@ export type Person = {
   roles?: "godparent"[];
   /** Place in the tree still to be confirmed. */
   uncertain?: boolean;
+  /** A few lines about this person. */
+  description?: string;
+  /** Address of the photo, when there is one. */
+  photo?: string;
 };
 
 export type RelationKey =
@@ -42,6 +46,42 @@ export type Relation = {
   key: RelationKey;
   /** Gender of the connecting cousin, for "cousin's partner" / "cousin's child". */
   via?: Gender;
+};
+
+/** How a new person is added, seen from the person it is added to. */
+export type AddKind =
+  | "parent"
+  | "partner"
+  | "child"
+  | "sibling"
+  | "grandparent"
+  | "auntUncle"
+  | "cousin"
+  | "cousinChild";
+
+export type PersonDraft = {
+  name: string | null;
+  gender: Gender;
+  prefix?: string;
+  nickname?: string;
+  realName?: string;
+  location?: string;
+  description?: string;
+};
+
+export type AddRequest = {
+  kind: AddKind;
+  /** Person it is added to (parent/partner/child/sibling). Default: the root. */
+  targetId?: string;
+  /** Mom's or dad's side, for a grandparent or an aunt/uncle. */
+  side?: "mom" | "dad";
+  /** The aunt/uncle (for a cousin) or the cousin (for a cousin's child). */
+  viaId?: string;
+  /** For a child: the other parent, if known. */
+  otherParentId?: string | null;
+  /** For a partner. */
+  partnerStatus?: "current" | "ex";
+  person: PersonDraft;
 };
 
 export type Lang = "fr" | "nl" | "en" | "it";

@@ -4,7 +4,8 @@ import { db, schema } from "@/db";
 import { dictionaries } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
 import { requireAdmin } from "@/lib/session";
-import { setStatus } from "./actions";
+import { isBlocked } from "@/lib/access";
+import { setBlocked } from "./actions";
 
 export default async function AdminPage() {
   const admin = await requireAdmin();
@@ -13,10 +14,9 @@ export default async function AdminPage() {
   const users = await db.select().from(schema.user).orderBy(desc(schema.user.createdAt));
   const others = users.filter((u) => u.id !== admin.id);
   const groups = [
-    { title: ui.adminPending, status: "pending", actions: [["approved", ui.approve], ["rejected", ui.reject]] },
-    { title: ui.adminApproved, status: "approved", actions: [["rejected", ui.revoke]] },
-    { title: ui.adminRejected, status: "rejected", actions: [["approved", ui.approve]] },
-  ] as const;
+    { title: ui.adminActive, blocked: false, action: { blocked: "true", label: ui.block } },
+    { title: ui.adminBlocked, blocked: true, action: { blocked: "false", label: ui.unblock } },
+  ];
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
 
   return (
@@ -24,13 +24,13 @@ export default async function AdminPage() {
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="font-display text-3xl">{ui.adminTitle}</h1>
         <Link href="/" className="text-sm text-muted underline-offset-2 hover:underline">
-          ← {ui.backToTree}
+          ← {ui.myTree}
         </Link>
       </div>
       {groups.map((g) => {
-        const list = others.filter((u) => u.status === g.status);
+        const list = others.filter((u) => isBlocked(u) === g.blocked);
         return (
-          <section key={g.status} className="mb-8">
+          <section key={g.title} className="mb-8">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted">
               {g.title}
               <span className="rounded-full bg-line/60 px-2 py-0.5 text-xs text-ink">{list.length}</span>
@@ -47,21 +47,17 @@ export default async function AdminPage() {
                         {u.email} · {ui.signedUpOn} {date.format(u.createdAt)}
                       </p>
                     </div>
-                    <div className="flex gap-2">
-                      {g.actions.map(([status, label]) => (
-                        <form key={status} action={setStatus}>
-                          <input type="hidden" name="userId" value={u.id} />
-                          <input type="hidden" name="status" value={status} />
-                          <button
-                            className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
-                              status === "approved" ? "bg-dad text-white hover:bg-dad/90" : "border border-line bg-white hover:bg-paper"
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        </form>
-                      ))}
-                    </div>
+                    <form action={setBlocked}>
+                      <input type="hidden" name="userId" value={u.id} />
+                      <input type="hidden" name="blocked" value={g.action.blocked} />
+                      <button
+                        className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
+                          g.blocked ? "bg-dad text-white hover:bg-dad/90" : "border border-line bg-white hover:bg-paper"
+                        }`}
+                      >
+                        {g.action.label}
+                      </button>
+                    </form>
                   </li>
                 ))}
               </ul>

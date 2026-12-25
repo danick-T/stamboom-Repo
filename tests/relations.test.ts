@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { people, ROOT_ID } from "@/data/family";
+import { people, ROOT_ID } from "./fixtures/danick-family";
 import { buildEdges, buildFamily, computeRelations, findPath } from "@/lib/family";
 import { dictionaries, relationSentence } from "@/lib/i18n";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { people, ROOT_ID } from "@/data/family";
+import { people, ROOT_ID } from "./fixtures/danick-family";
 import { buildFamily } from "@/lib/family";
 import { CARD_W, layoutFamily } from "@/lib/layout";
 
@@ -46,5 +46,27 @@ describe("tree layout", () => {
     for (const e of mom.edges) {
       expect(ids.has(e.source) || e.source.startsWith("u:")).toBe(true);
     }
+  });
+});
+
+describe("layout of a tree being built", () => {
+  const base = { side: "self" as const, partners: [] };
+  it("shows the root alone, and with only a father", () => {
+    const alone = layoutFamily(buildFamily([{ id: "me", name: "A", gender: "m", parents: [], ...base }], "me"));
+    expect(alone.people.map((p) => p.id)).toEqual(["me"]);
+    const list = [
+      { id: "me", name: "A", gender: "m" as const, parents: ["dad"], ...base },
+      { id: "dad", name: "B", gender: "m" as const, parents: [], ...base, side: "dad" as const },
+      { id: "dad-dad", name: "C", gender: "m" as const, parents: ["great"], ...base, side: "dad" as const },
+      { id: "great", name: "D", gender: "m" as const, parents: [], ...base, side: "dad" as const },
+    ];
+    list[1].parents = ["dad-dad"];
+    const l = layoutFamily(buildFamily(list, "me"));
+    expect(l.people.map((p) => p.id).sort()).toEqual(["dad", "dad-dad", "great", "me"]);
+    const y = (id: string) => l.people.find((p) => p.id === id)!.y;
+    expect(y("great")).toBeLessThan(y("dad-dad"));
+    // No two cards on the same spot.
+    const spots = l.people.map((p) => `${p.x},${p.y}`);
+    expect(new Set(spots).size).toBe(spots.length);
   });
 });

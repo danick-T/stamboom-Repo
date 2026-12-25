@@ -1,4 +1,4 @@
-import type { Person, Relation, RelationKey } from "./types";
+import type { Person, Relation, RelationKey, Side } from "./types";
 
 /** A family graph built from the flat list of people. Pure, no server code. */
 export type Family = {
@@ -163,4 +163,70 @@ export function findPath(edges: GraphEdge[], from: string, to: string): { nodes:
 export function displayName(p: Person): string | null {
   if (!p.name) return null;
   return p.prefix ? `${p.prefix} ${p.name}` : p.name;
+}
+
+// ── Sides ─────────────────────────────────────────────────────────────────
+
+/** The root's mother and father (by gender; otherwise first = mom). */
+export function parentsBySide(f: Family): { mom?: string; dad?: string } {
+  const root = f.byId.get(f.rootId);
+  const ps = (root?.parents ?? []).map((id) => f.byId.get(id)).filter((p): p is Person => !!p);
+  let mom = ps.find((p) => p.gender === "f");
+  let dad = ps.find((p) => p.gender === "m" && p !== mom);
+  for (const p of ps) {
+    if (!mom && p !== dad) mom = p;
+    else if (!dad && p !== mom) dad = p;
+  }
+  return { mom: mom?.id, dad: dad?.id };
+}
+
+/**
+ * Which side everyone is on, seen from the root: the root, brothers and
+ * sisters, partners and descendants are "self"; everyone reached through
+ * the mother is "mom", through the father "dad".
+ */
+export function computeSides(f: Family): Map<string, Side> {
+  const sides = new Map<string, Side>();
+  const neighbours = (id: string) => [
+    ...(f.byId.get(id)?.parents ?? []),
+    ...childrenOf(f, id),
+    ...partnersOf(f, id),
+  ].filter((n) => f.byId.has(n));
+
+  // The root's own household.
+  const { mom, dad } = parentsBySide(f);
+  const root = f.byId.get(f.rootId);
+  const self = new Set<string>([f.rootId]);
+  for (const parent of root?.parents ?? []) for (const c of childrenOf(f, parent)) self.add(c);
+  const down = [f.rootId];
+  while (down.length) {
+    const id = down.pop()!;
+    for (const p of partnersOf(f, id)) self.add(p);
+    for (const c of childrenOf(f, id)) if (!self.has(c)) {
+      self.add(c);
+      down.push(c);
+    }
+  }
+  for (const id of self) sides.set(id, "self");
+
+  // Breadth-first from both parents at once: the nearest one wins.
+  const queue: string[] = [];
+  if (mom) { sides.set(mom, "mom"); queue.push(mom); }
+  if (dad) { sides.set(dad, "dad"); queue.push(dad); }
+  while (queue.length) {
+    const id = queue.shift()!;
+    for (const n of neighbours(id)) {
+      if (sides.has(n)) continue;
+      sides.set(n, sides.get(id)!);
+      queue.push(n);
+    }
+  }
+  for (const p of f.people) if (!sides.has(p.id)) sides.set(p.id, "self");
+  return sides;
+}
+
+/** The people with their side filled in. */
+export function withSides(list: Person[], rootId: string): Person[] {
+  const sides = computeSides(buildFamily(list, rootId));
+  return list.map((p) => ({ ...p, side: sides.get(p.id) ?? "self" }));
 }

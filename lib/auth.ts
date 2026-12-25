@@ -15,17 +15,15 @@ function langFromCookie(cookie: string | null | undefined) {
   return toLang(match?.[1]);
 }
 
-/** Tell Danick someone is waiting — only once their email is confirmed. */
-async function notifyAdmin(user: { name: string; email: string }) {
-  if (!isAdminEmail(user.email)) await mails.newRequest(`${user.name} (${user.email})`);
-}
-
 const google =
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
     ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, prompt: "select_account" as const } }
     : {};
 
-export const googleEnabled = "google" in google;
+/** Set to true once Google login works; until then the button shows "coming soon". */
+const GOOGLE_LOGIN_OPEN = false;
+export type GoogleMode = "open" | "soon" | "off";
+export const googleMode: GoogleMode = !("google" in google) ? "off" : GOOGLE_LOGIN_OPEN ? "open" : "soon";
 
 export const auth = betterAuth({
   baseURL: siteUrl(),
@@ -46,14 +44,11 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) => {
       await mails.verify(user.email, (user as { lang?: string }).lang ?? "fr", url);
     },
-    afterEmailVerification: async (user) => {
-      await notifyAdmin(user);
-    },
   },
   socialProviders: google,
   user: {
     additionalFields: {
-      status: { type: "string", defaultValue: "pending", input: false },
+      status: { type: "string", defaultValue: "active", input: false },
       role: { type: "string", defaultValue: "member", input: false },
       lang: { type: "string", defaultValue: "fr", input: false },
     },
@@ -65,12 +60,8 @@ export const auth = betterAuth({
           const lang = langFromCookie(ctx?.headers?.get("cookie") ?? ctx?.request?.headers.get("cookie"));
           const admin = isAdminEmail(user.email);
           return {
-            data: { ...user, lang, status: admin ? "approved" : "pending", role: admin ? "admin" : "member" },
+            data: { ...user, lang, status: "active", role: admin ? "admin" : "member" },
           };
-        },
-        after: async (user) => {
-          // Google accounts are verified right away; email accounts after the link (see above).
-          if (user.emailVerified) await notifyAdmin(user);
         },
       },
     },

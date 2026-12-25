@@ -1,4 +1,4 @@
-import { buildEdges, type Family, type GraphEdge, unionId } from "./family";
+import { buildEdges, type Family, type GraphEdge, parentsBySide, unionId } from "./family";
 
 export const CARD_W = 172;
 export const CARD_H = 68;
@@ -26,7 +26,7 @@ type Block = { row: string[]; kids: Block[] };
  */
 export function layoutFamily(f: Family, filter: SideFilter = "all"): Layout {
   const root = f.byId.get(f.rootId)!;
-  const [momId, dadId] = root.parents;
+  const { mom: momId, dad: dadId } = parentsBySide(f);
   const placed = new Set<string>();
   const childrenOf = (id: string) => f.children.get(id) ?? [];
   const partnersOf = (id: string) => (f.byId.get(id)?.partners ?? []).map((p) => p.id);
@@ -80,7 +80,8 @@ export function layoutFamily(f: Family, filter: SideFilter = "all"): Layout {
     ...otherPartners(dadId, momId),
   ].filter((id, i, all) => all.indexOf(id) === i);
   for (const id of centerRow) placed.delete(id);
-  const center = buildBlock(centerRow);
+  // No parents yet: the root and their partners are the middle row.
+  const center = centerRow.length ? buildBlock(centerRow) : buildBlock([f.rootId, ...take(partnersOf(f.rootId))]);
 
   // Measure and place.
   const widths = new Map<Block, number>();
@@ -135,6 +136,39 @@ export function layoutFamily(f: Family, filter: SideFilter = "all"): Layout {
   };
   if (filter !== "dad") putCouple(grandMom, span(momSide, momId));
   if (filter !== "mom") putCouple(grandDad, span(dadSide, dadId));
+
+  // Anyone not placed yet (in-laws, great-grandparents, loose people):
+  // next to the person they are linked to, at the end of that row.
+  const rowRight = new Map<number, number>();
+  for (const p of pos.values()) rowRight.set(p.y, Math.max(rowRight.get(p.y) ?? -Infinity, p.x + CARD_W));
+  const shown = (id: string) => {
+    const side = f.byId.get(id)!.side;
+    return filter === "all" || side === "self" || side === filter;
+  };
+  let left = f.people.filter((p) => !pos.has(p.id) && shown(p.id)).map((p) => p.id);
+  while (left.length) {
+    const next: string[] = [];
+    let progress = false;
+    for (const id of left) {
+      const p = f.byId.get(id)!;
+      const partner = partnersOf(id).map((x) => pos.get(x)).find(Boolean);
+      const child = childrenOf(id).map((x) => pos.get(x)).find(Boolean);
+      const parent = p.parents.map((x) => pos.get(x)).find(Boolean);
+      const anchor = partner ?? child ?? parent;
+      if (!anchor && next.length + 1 < left.length) {
+        next.push(id); // wait for someone it is linked to
+        continue;
+      }
+      const y = partner ? partner.y : child ? child.y - ROW_H : parent ? parent.y + ROW_H : ROW_H;
+      const wanted = anchor ? anchor.x + (partner ? CARD_W + GAP_X : 0) : 0;
+      const x = Math.max(wanted, (rowRight.get(y) ?? -Infinity) + GAP_BLOCK);
+      pos.set(id, { id, x, y });
+      rowRight.set(y, x + CARD_W);
+      progress = true;
+    }
+    if (!progress) break;
+    left = next;
+  }
 
   // Put Danick at x = 0.
   const shift = pos.get(f.rootId)?.x ?? 0;

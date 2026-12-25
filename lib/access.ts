@@ -1,10 +1,26 @@
 /** Who may see what. Pure functions, so they can be tested. */
 export type AccessUser = { emailVerified: boolean; status?: string | null; role?: string | null };
 
-export function canViewTree(user: AccessUser | null | undefined): boolean {
-  return !!user && user.emailVerified && user.status === "approved";
+/** Blocked by the admin. ("rejected" is the older word for it.) */
+export function isBlocked(user: AccessUser): boolean {
+  return user.status === "blocked" || user.status === "rejected";
+}
+
+/** May use the site at all: email confirmed and not blocked. */
+export function canUseSite(user: AccessUser | null | undefined): boolean {
+  return !!user && user.emailVerified && !isBlocked(user);
 }
 
 export function isAdmin(user: AccessUser | null | undefined): boolean {
-  return canViewTree(user) && user!.role === "admin";
+  return canUseSite(user) && user!.role === "admin";
+}
+
+/** A tree is seen by its owner and by accepted friends. */
+export function canViewTree(viewerId: string, ownerId: string, friends: boolean): boolean {
+  return viewerId === ownerId || friends;
+}
+
+/** Only the owner changes a tree. */
+export function canEditTree(viewerId: string, ownerId: string): boolean {
+  return viewerId === ownerId;
 }

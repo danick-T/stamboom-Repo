@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { people, ROOT_ID } from "@/data/family";
+import { people, ROOT_ID } from "./fixtures/danick-family";
 
 describe("family data file", () => {
   const ids = new Set(people.map((p) => p.id));
