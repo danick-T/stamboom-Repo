@@ -1,4 +1,5 @@
 import "server-only";
+import nodemailer, { type Transporter } from "nodemailer";
 import { Resend } from "resend";
 import { dictionaries, toLang } from "./i18n";
 
@@ -15,22 +16,49 @@ ${button ? `<a href="${escape(button.url)}" style="display:inline-block;backgrou
 </div></body></html>`;
 }
 
+const plainText = (mail: Mail) => (mail.button ? `${mail.text}\n\n${mail.button.url}` : mail.text);
+
+let gmail: Transporter | undefined;
+
+/**
+ * Sends one mail. In this order:
+ * 1. Gmail (GMAIL_USER + GMAIL_APP_PASSWORD): works for everyone, no own domain needed.
+ * 2. Resend (RESEND_API_KEY): without an own domain, only to your own Resend address.
+ * 3. Nothing set up (on your PC): the mail is printed in the terminal.
+ */
 export async function sendMail(mail: Mail) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key) {
-    // No mail service set up (on your PC): show the mail in the terminal instead.
-    console.log(`\n✉️  [mail to ${mail.to}] ${mail.subject}\n   ${mail.text}${mail.button ? `\n   ${mail.button.label}: ${mail.button.url}` : ""}\n`);
+  const { GMAIL_USER, GMAIL_APP_PASSWORD, RESEND_API_KEY } = process.env;
+  try {
+    if (GMAIL_USER && GMAIL_APP_PASSWORD) {
+      gmail ??= nodemailer.createTransport({
+        service: "gmail",
+        auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD.replace(/\s+/g, "") },
+      });
+      await gmail.sendMail({
+        from: { name: "Notre famille", address: GMAIL_USER },
+        to: mail.to,
+        subject: mail.subject,
+        text: plainText(mail),
+        html: html(mail),
+      });
+      return;
+    }
+    if (RESEND_API_KEY) {
+      const { error } = await new Resend(RESEND_API_KEY).emails.send({
+        from: process.env.EMAIL_FROM || "Notre famille <onboarding@resend.dev>",
+        to: mail.to,
+        subject: mail.subject,
+        text: plainText(mail),
+        html: html(mail),
+      });
+      if (error) console.error("Mail not sent:", error);
+      return;
+    }
+  } catch (error) {
+    console.error("Mail not sent:", error);
     return;
   }
-  const resend = new Resend(key);
-  const { error } = await resend.emails.send({
-    from: process.env.EMAIL_FROM || "Notre famille <onboarding@resend.dev>",
-    to: mail.to,
-    subject: mail.subject,
-    text: mail.button ? `${mail.text}\n\n${mail.button.url}` : mail.text,
-    html: html(mail),
-  });
-  if (error) console.error("Mail not sent:", error);
+  console.log(`\n✉️  [mail to ${mail.to}] ${mail.subject}\n   ${mail.text}${mail.button ? `\n   ${mail.button.label}: ${mail.button.url}` : ""}\n`);
 }
 
 const site = () => process.env.BETTER_AUTH_URL || "http://localhost:3000";
