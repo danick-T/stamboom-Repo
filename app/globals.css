@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f6f0e6;
+  --card: #fffcf7;
+  --ink: #2b2118;
+  --muted: #7a6a5b;
+  --line: #d9cbb7;
+  --mom: #b4532a;
+  --mom-soft: #f6e1d5;
+  --dad: #2c6e68;
+  --dad-soft: #d8ebe7;
+  --self: #b8860b;
+  --self-soft: #f6ebc8;
+  --glow: #e0a526;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-mom: var(--mom);
+  --color-mom-soft: var(--mom-soft);
+  --color-dad: var(--dad);
+  --color-dad-soft: var(--dad-soft);
+  --color-self: var(--self);
+  --color-self-soft: var(--self-soft);
+  --color-glow: var(--glow);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+/* React Flow: blend into the page */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--line);
+  --xy-edge-stroke-width: 2;
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-border-color: var(--line);
+  --xy-controls-button-color: var(--ink);
+  --xy-controls-button-background-color-hover: var(--paper);
+}
+.react-flow__node-union {
+  pointer-events: none;
+}
