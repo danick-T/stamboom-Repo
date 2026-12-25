@@ -2,6 +2,7 @@ import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { Resend } from "resend";
 import { dictionaries, toLang } from "./i18n";
+import { siteUrl } from "./site-url";
 
 type Mail = { to: string; subject: string; text: string; button?: { label: string; url: string } };
 
@@ -61,7 +62,7 @@ export async function sendMail(mail: Mail) {
   console.log(`\n✉️  [mail to ${mail.to}] ${mail.subject}\n   ${mail.text}${mail.button ? `\n   ${mail.button.label}: ${mail.button.url}` : ""}\n`);
 }
 
-const site = () => process.env.BETTER_AUTH_URL || "http://localhost:3000";
+const site = siteUrl;
 
 export const mails = {
   verify: (to: string, lang: string, url: string) => {
