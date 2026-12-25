@@ -5,6 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { db, schema } from "@/db";
 import { mails } from "./email";
 import { LANG_COOKIE, toLang } from "./i18n";
+import { siteUrl, trustedOrigins } from "./site-url";
 
 const isAdminEmail = (email: string) =>
   !!process.env.ADMIN_EMAIL && email.trim().toLowerCase() === process.env.ADMIN_EMAIL.trim().toLowerCase();
@@ -27,6 +28,8 @@ const google =
 export const googleEnabled = "google" in google;
 
 export const auth = betterAuth({
+  baseURL: siteUrl(),
+  trustedOrigins: trustedOrigins(),
   database: drizzleAdapter(db, { provider: "pg", schema }),
   emailAndPassword: {
     enabled: true,

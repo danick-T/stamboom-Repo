@@ -118,7 +118,7 @@ npm run db:migrate              # creates the local database in .data/
 npm run dev                     # open http://localhost:3000
 ```
 
-Without `DATABASE_URL`, a local database is used. Without `RESEND_API_KEY`, emails (confirmation links, password reset) are printed in the terminal. Without Google keys, there is no Google button.
+Without `DATABASE_URL`, a local database is used. Without `GMAIL_USER`/`GMAIL_APP_PASSWORD` (or `RESEND_API_KEY`), emails (confirmation links, password reset) are printed in the terminal. Without Google keys, there is no Google button.
 
 `npm test` checks the relations, the data file, the translations, the tree layout and the access rules.
 
@@ -136,4 +136,4 @@ Sign in with the `ADMIN_EMAIL` account and open **Gérer les accès** (`/admin`)
 2. Add the variables from `.env.example` in Vercel → Settings → Environment Variables (`BETTER_AUTH_URL` = the site address).
 3. Run `npm run db:migrate` once with `DATABASE_URL` set to the Neon URL.
 4. Google login: in Google Cloud Console create an OAuth client (web) with redirect URI `https://<site>/api/auth/callback/google` (and `http://localhost:3000/api/auth/callback/google` for your PC).
-5. Emails: create a Resend API key; to send from your own address, verify a domain in Resend and set `EMAIL_FROM`.
+5. Emails: in your Google account turn on 2-Step Verification, create an App password ("Stamboom") and set `GMAIL_USER` and `GMAIL_APP_PASSWORD`. Mails are then sent from that Gmail address to anyone (about 500 a day). Resend is the alternative once you own a domain.

@@ -14,13 +14,29 @@ function createDb() {
   if (url && url.startsWith("postgres")) {
     return drizzleNeon({ client: neon(url), schema });
   }
-  if (process.env.NODE_ENV === "production" && process.env.VERCEL) {
-    throw new Error("DATABASE_URL is missing");
+  if (process.env.VERCEL) {
+    throw new Error("DATABASE_URL is missing: add it in Vercel → Settings → Environment Variables.");
   }
   return drizzlePglite({ connection: { dataDir: ".data/pglite" }, schema });
 }
 
-const g = globalThis as unknown as { __db?: ReturnType<typeof createDb> };
-export const db = g.__db ?? createDb();
-if (process.env.NODE_ENV !== "production") g.__db = db;
+type Db = ReturnType<typeof createDb>;
+const g = globalThis as unknown as { __db?: Db };
+
+function getDb(): Db {
+  g.__db ??= createDb();
+  return g.__db;
+}
+
+/**
+ * Opened on first use, not when the code is loaded, so `next build`
+ * works without a database.
+ */
+export const db = new Proxy({} as Db, {
+  get(_, prop) {
+    const real = getDb();
+    const value = Reflect.get(real, prop, real);
+    return typeof value === "function" ? value.bind(real) : value;
+  },
+});
 export { schema };
