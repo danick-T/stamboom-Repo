@@ -48,6 +48,7 @@ export type Dictionary = {
     newPassword: string;
     yourName: string;
     continueWithGoogle: string;
+    googleSoon: string;
     or: string;
     noAccount: string;
     haveAccount: string;

@@ -56,6 +56,7 @@ export const fr: Dictionary = {
     newPassword: "Nouveau mot de passe",
     yourName: "Ton prénom et nom",
     continueWithGoogle: "Continuer avec Google",
+    googleSoon: "Connexion avec Google bientôt disponible",
     or: "ou",
     noAccount: "Pas encore de compte ?",
     haveAccount: "Déjà un compte ?",

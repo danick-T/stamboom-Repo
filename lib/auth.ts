@@ -25,7 +25,10 @@ const google =
     ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, prompt: "select_account" as const } }
     : {};
 
-export const googleEnabled = "google" in google;
+/** Set to true once Google login works; until then the button shows "coming soon". */
+const GOOGLE_LOGIN_OPEN = false;
+export type GoogleMode = "open" | "soon" | "off";
+export const googleMode: GoogleMode = !("google" in google) ? "off" : GOOGLE_LOGIN_OPEN ? "open" : "soon";
 
 export const auth = betterAuth({
   baseURL: siteUrl(),

@@ -1,6 +1,6 @@
 import { AuthShell } from "@/components/auth/AuthShell";
 import { RegisterForm } from "@/components/auth/forms";
-import { googleEnabled } from "@/lib/auth";
+import { googleMode } from "@/lib/auth";
 import { redirectIfSignedIn } from "@/lib/auth-pages";
 import { dictionaries } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
@@ -11,7 +11,7 @@ export default async function RegisterPage() {
   const d = dictionaries[lang];
   return (
     <AuthShell d={d} lang={lang} title={d.ui.register}>
-      <RegisterForm lang={lang} google={googleEnabled} />
+      <RegisterForm lang={lang} google={googleMode} />
     </AuthShell>
   );
 }

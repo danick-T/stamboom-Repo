@@ -56,6 +56,7 @@ export const nl: Dictionary = {
     newPassword: "Nieuw wachtwoord",
     yourName: "Je voor- en achternaam",
     continueWithGoogle: "Doorgaan met Google",
+    googleSoon: "Inloggen met Google komt binnenkort",
     or: "of",
     noAccount: "Nog geen account?",
     haveAccount: "Al een account?",

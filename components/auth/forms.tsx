@@ -18,13 +18,16 @@ function errorText(ui: (typeof dictionaries)["fr"]["ui"], error: Err) {
   return ui.errorGeneric;
 }
 
-function GoogleButton({ label }: { label: string }) {
+function GoogleButton({ label, soon }: { label: string; soon?: string }) {
   const [busy, setBusy] = useState(false);
   return (
+    <>
     <Button
       type="button"
       variant="ghost"
-      disabled={busy}
+      disabled={busy || !!soon}
+      aria-describedby={soon ? "google-soon" : undefined}
+      className={soon ? "cursor-not-allowed grayscale" : ""}
       onClick={async () => {
         setBusy(true);
         await authClient.signIn.social({ provider: "google", callbackURL: "/" });
@@ -38,6 +41,12 @@ function GoogleButton({ label }: { label: string }) {
       </svg>
       {label}
     </Button>
+    {soon && (
+      <p id="google-soon" className="mt-1.5 text-center text-xs text-muted">
+        {soon}
+      </p>
+    )}
+    </>
   );
 }
 
@@ -51,7 +60,7 @@ function Divider({ label }: { label: string }) {
   );
 }
 
-export function LoginForm({ lang, google }: { lang: Lang; google: boolean }) {
+export function LoginForm({ lang, google }: { lang: Lang; google: "open" | "soon" | "off" }) {
   const ui = dictionaries[lang].ui;
   const router = useRouter();
   const params = useSearchParams();
@@ -77,9 +86,9 @@ export function LoginForm({ lang, google }: { lang: Lang; google: boolean }) {
     <>
       {params.get("reset") === "1" && <Notice>{ui.passwordChanged}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      {google && (
+      {google !== "off" && (
         <>
-          <GoogleButton label={ui.continueWithGoogle} />
+          <GoogleButton label={ui.continueWithGoogle} soon={google === "soon" ? ui.googleSoon : undefined} />
           <Divider label={ui.or} />
         </>
       )}
@@ -105,7 +114,7 @@ export function LoginForm({ lang, google }: { lang: Lang; google: boolean }) {
   );
 }
 
-export function RegisterForm({ lang, google }: { lang: Lang; google: boolean }) {
+export function RegisterForm({ lang, google }: { lang: Lang; google: "open" | "soon" | "off" }) {
   const ui = dictionaries[lang].ui;
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -130,9 +139,9 @@ export function RegisterForm({ lang, google }: { lang: Lang; google: boolean }) 
   return (
     <>
       {error && <Notice kind="error">{error}</Notice>}
-      {google && (
+      {google !== "off" && (
         <>
-          <GoogleButton label={ui.continueWithGoogle} />
+          <GoogleButton label={ui.continueWithGoogle} soon={google === "soon" ? ui.googleSoon : undefined} />
           <Divider label={ui.or} />
         </>
       )}
