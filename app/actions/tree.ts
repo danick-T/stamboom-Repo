@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { canEditTree } from "@/lib/access";
+import { canEditTree, canOwnTree } from "@/lib/access";
 import { planAddRelative, type PlanError } from "@/lib/editing";
 import { buildFamily } from "@/lib/family";
 import { requireUser } from "@/lib/session";
@@ -14,7 +14,7 @@ const invalid: ActionResult = { ok: false, error: "invalid" };
 /** The signed-in user's own tree. Every action checks this again. */
 async function myTree() {
   const user = await requireUser();
-  const tree = await trees.getTreeByOwner(user.id);
+  const tree = canOwnTree(user) ? await trees.getTreeByOwner(user.id) : null;
   return { user, tree };
 }
 
@@ -32,6 +32,7 @@ export async function createMyTree(input: unknown): Promise<ActionResult> {
   const me = cleanDraft(input);
   if (!me || !me.name) return invalid;
   const { user, tree } = await myTree();
+  if (!canOwnTree(user)) return invalid;
   if (!tree) await trees.createTree(user.id, me);
   refresh();
   return { ok: true };

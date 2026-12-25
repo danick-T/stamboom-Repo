@@ -136,7 +136,17 @@ Photos are made small in the browser (max 480 px) and kept in the database. Only
 
 ### Manage accounts
 
-Sign in with the `ADMIN_EMAIL` account and open **Gérer les comptes** (`/admin`). You can block an account; it is signed out right away. The admin does not see other people's trees, unless they are friends.
+Sign in with an admin account: you land on **Gérer les comptes** (`/admin`). You can block an account; it is signed out right away. An admin has no family tree of their own and only sees the trees of friends.
+
+The `ADMIN_EMAIL` account becomes admin when it signs up. To change someone's role:
+
+```
+npx tsx scripts/set-role.ts <email>            # show the role
+npx tsx scripts/set-role.ts <email> admin      # make admin
+npx tsx scripts/set-role.ts <email> member     # make a normal user
+```
+
+A new user can also click **Continuer sans arbre** on the welcome screen and make their tree later.
 
 ### The first family (one time)
 

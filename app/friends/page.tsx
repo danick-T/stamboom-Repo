@@ -4,6 +4,7 @@ import Link from "next/link";
 import { db, schema } from "@/db";
 import { FriendSearch, RequestButtons } from "@/components/friends/FriendsClient";
 import { LangSwitch } from "@/components/LangSwitch";
+import { canOwnTree } from "@/lib/access";
 import { dictionaries } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/session";
@@ -47,8 +48,8 @@ export default async function FriendsPage() {
         <h1 className="font-display text-3xl">{ui.friends}</h1>
         <div className="flex items-center gap-3">
           <LangSwitch lang={lang} label={ui.language} />
-          <Link href="/" className="text-sm text-muted underline-offset-2 hover:underline">
-            ← {ui.myTree}
+          <Link href={canOwnTree(me) ? "/" : "/admin"} className="text-sm text-muted underline-offset-2 hover:underline">
+            ← {canOwnTree(me) ? ui.myTree : ui.admin}
           </Link>
         </div>
       </div>

@@ -15,6 +15,11 @@ export function isAdmin(user: AccessUser | null | undefined): boolean {
   return canUseSite(user) && user!.role === "admin";
 }
 
+/** Admins manage accounts; they have no family tree of their own. */
+export function canOwnTree(user: AccessUser): boolean {
+  return user.role !== "admin";
+}
+
 /** A tree is seen by its owner and by accepted friends. */
 export function canViewTree(viewerId: string, ownerId: string, friends: boolean): boolean {
   return viewerId === ownerId || friends;

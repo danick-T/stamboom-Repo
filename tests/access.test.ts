@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canEditTree, canUseSite, canViewTree, isAdmin } from "@/lib/access";
+import { canEditTree, canOwnTree, canUseSite, canViewTree, isAdmin } from "@/lib/access";
 
 describe("access", () => {
   it("verified, not blocked accounts may use the site", () => {
@@ -17,6 +17,11 @@ describe("access", () => {
     expect(isAdmin({ emailVerified: true, status: "active", role: "member" })).toBe(false);
     expect(isAdmin({ emailVerified: true, status: "blocked", role: "admin" })).toBe(false);
     expect(isAdmin({ emailVerified: true, status: "active", role: "admin" })).toBe(true);
+  });
+
+  it("an admin has no tree of their own", () => {
+    expect(canOwnTree({ emailVerified: true, status: "active", role: "admin" })).toBe(false);
+    expect(canOwnTree({ emailVerified: true, status: "active", role: "member" })).toBe(true);
   });
 
   it("a tree is seen by its owner and friends, and changed only by its owner", () => {

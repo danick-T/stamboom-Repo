@@ -1,5 +1,7 @@
 import { desc } from "drizzle-orm";
 import Link from "next/link";
+import { LogoutButton } from "@/components/auth/forms";
+import { LangSwitch } from "@/components/LangSwitch";
 import { db, schema } from "@/db";
 import { dictionaries } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
@@ -23,9 +25,13 @@ export default async function AdminPage() {
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="font-display text-3xl">{ui.adminTitle}</h1>
-        <Link href="/" className="text-sm text-muted underline-offset-2 hover:underline">
-          ← {ui.myTree}
-        </Link>
+        <div className="flex items-center gap-3 text-sm text-muted">
+          <LangSwitch lang={lang} label={ui.language} />
+          <Link href="/friends" className="underline-offset-2 hover:underline">
+            {ui.friends}
+          </Link>
+          <LogoutButton label={ui.logout} className="underline-offset-2 hover:underline" />
+        </div>
       </div>
       {groups.map((g) => {
         const list = others.filter((u) => isBlocked(u) === g.blocked);
