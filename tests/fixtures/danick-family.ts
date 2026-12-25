@@ -1,4 +1,3 @@
-import "server-only";
 import type { Person } from "@/lib/types";
 
 /**

@@ -4,6 +4,7 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
 import { CARD_H, CARD_W } from "@/lib/layout";
 import type { Side } from "@/lib/types";
+import { Avatar } from "./Avatar";
 
 export type PersonData = {
   label: string;
@@ -11,6 +12,8 @@ export type PersonData = {
   side: Side;
   placeholder: boolean;
   root: boolean;
+  photo?: string;
+  initial: string | null;
   state: "normal" | "dim" | "path" | "selected";
 };
 export type PersonNodeType = Node<PersonData, "person">;
@@ -34,17 +37,20 @@ export const PersonNode = memo(function PersonNode({ data }: NodeProps<PersonNod
   return (
     <div
       style={{ width: CARD_W, height: CARD_H }}
-      className={`flex cursor-pointer flex-col justify-center rounded-xl border border-l-[6px] px-3 transition-[opacity,box-shadow] duration-300 ${
+      className={`flex cursor-pointer items-center gap-2.5 rounded-xl border border-l-[6px] pl-2 pr-3 transition-[opacity,box-shadow] duration-300 ${
         sideStyle[data.side]
       } ${data.placeholder ? "border-dashed border-line bg-card/70" : "border-line bg-card"} ${
         data.root ? "bg-self-soft" : ""
       } ${ring} ${data.state === "dim" ? "opacity-30" : "opacity-100"}`}
     >
       <Handle type="target" position={Position.Top} id="t" className={hidden} isConnectable={false} />
-      <p className={`truncate font-display text-[15px] leading-tight ${data.placeholder ? "italic text-muted" : "text-ink"}`}>
-        {data.label}
-      </p>
-      <p className="mt-0.5 truncate text-[11px] uppercase tracking-wide text-muted">{data.sub}</p>
+      <Avatar photo={data.photo} name={data.initial} side={data.side} size={42} />
+      <div className="min-w-0 flex-1">
+        <p className={`truncate font-display text-[15px] leading-tight ${data.placeholder ? "italic text-muted" : "text-ink"}`}>
+          {data.label}
+        </p>
+        <p className="mt-0.5 truncate text-[11px] uppercase tracking-wide text-muted">{data.sub}</p>
+      </div>
       <Handle type="source" position={Position.Bottom} id="b" className={hidden} isConnectable={false} />
     </div>
   );

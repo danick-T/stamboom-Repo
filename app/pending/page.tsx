@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { LogoutButton } from "@/components/auth/forms";
-import { canViewTree } from "@/lib/access";
+import { canUseSite } from "@/lib/access";
 import { dictionaries } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
 import { getUser } from "@/lib/session";
@@ -9,13 +9,12 @@ import { getUser } from "@/lib/session";
 export default async function PendingPage() {
   const user = await getUser();
   if (!user) redirect("/login");
-  if (canViewTree(user)) redirect("/");
+  if (canUseSite(user)) redirect("/");
   const lang = await getLang();
   const d = dictionaries[lang];
-  const rejected = user.status === "rejected";
   return (
-    <AuthShell d={d} lang={lang} title={rejected ? d.ui.rejectedTitle : d.ui.pendingTitle}>
-      <p className="text-sm leading-relaxed">{rejected ? d.ui.rejectedBody : d.ui.pendingBody}</p>
+    <AuthShell d={d} lang={lang} title={d.ui.rejectedTitle}>
+      <p className="text-sm leading-relaxed">{d.ui.rejectedBody}</p>
       <p className="mt-4 text-xs text-muted">{user.email}</p>
       <LogoutButton
         label={d.ui.logout}

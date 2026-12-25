@@ -10,12 +10,23 @@ import { buildFamily, computeRelations, displayName, findPath } from "@/lib/fami
 import { dictionaries, shortLabel } from "@/lib/i18n";
 import { CARD_H, CARD_W, layoutFamily, type SideFilter } from "@/lib/layout";
 import type { Lang, Person } from "@/lib/types";
+import { AddDialog, type AddStart } from "./AddDialog";
+import { EditDialog } from "./EditDialog";
 import { edgeTypes } from "./edges";
 import { nodeTypes, type PersonData } from "./nodes";
 import { PersonPanel } from "./PersonPanel";
 import { SearchBox } from "./SearchBox";
 
-type Props = { lang: Lang; people: Person[]; rootId: string; admin: boolean };
+type Props = {
+  lang: Lang;
+  people: Person[];
+  rootId: string;
+  admin: boolean;
+  /** Your own tree: you can add and change people. */
+  editable: boolean;
+  /** Open friend requests, for the badge. */
+  requests: number;
+};
 
 export function TreeApp(props: Props) {
   return (
@@ -25,7 +36,7 @@ export function TreeApp(props: Props) {
   );
 }
 
-function Tree({ lang, people, rootId, admin }: Props) {
+function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
   const d = dictionaries[lang];
   const ui = d.ui;
   const flow = useReactFlow();
@@ -33,6 +44,11 @@ function Tree({ lang, people, rootId, admin }: Props) {
   const relations = useMemo(() => computeRelations(family), [family]);
   const [filter, setFilter] = useState<SideFilter>("all");
   const [selected, setSelected] = useState<string | null>(null);
+  const [adding, setAdding] = useState<AddStart | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [hideStart, setHideStart] = useState(false);
+  const root = family.byId.get(rootId)!;
+  const rootName = displayName(root) ?? "";
   const layout = useMemo(() => layoutFamily(family, filter), [family, filter]);
   const path = useMemo(
     () => (selected && selected !== rootId ? findPath(layout.edges, selected, rootId) : null),
@@ -54,6 +70,8 @@ function Tree({ lang, people, rootId, admin }: Props) {
           label: displayName(person) ?? ui.unknownName,
           sub: shortLabel(d, relations.get(p.id) ?? [], person.gender),
           side: person.side,
+          photo: person.photo,
+          initial: person.name,
           placeholder: !person.name,
           root: p.id === rootId,
           state,
@@ -167,10 +185,18 @@ function Tree({ lang, people, rootId, admin }: Props) {
       <header className="z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-paper/95 px-3 py-2 backdrop-blur sm:px-5">
         <div className="mr-auto min-w-0">
           <p className="truncate font-display text-xl leading-tight sm:text-2xl">{ui.appName}</p>
-          <p className="hidden text-xs text-muted sm:block">{ui.tagline}</p>
+          <p className="truncate text-xs text-muted">
+            {ui.treeOf(rootName)}
+            {!editable && <span className="ml-2 rounded-full bg-line/60 px-2 py-0.5 text-[11px] text-ink">{ui.readOnly}</span>}
+          </p>
         </div>
         <div className="order-last flex w-full flex-wrap items-center gap-2 md:order-none md:w-auto">
           <SearchBox lang={lang} people={family.people} onPick={select} />
+          {editable && (
+            <button type="button" onClick={() => setAdding({})} className="rounded-xl bg-ink px-3 py-2 text-sm font-semibold text-paper hover:bg-ink/90">
+              + {ui.addMember}
+            </button>
+          )}
           <div role="group" className="flex overflow-hidden rounded-xl border border-line bg-card text-sm">
             {filters.map(([value, label]) => (
               <button
@@ -187,6 +213,17 @@ function Tree({ lang, people, rootId, admin }: Props) {
         </div>
         <div className="flex items-center gap-3">
           <LangSwitch lang={lang} label={ui.language} />
+          {!editable && (
+            <Link href="/" className="text-sm text-muted underline-offset-2 hover:underline">
+              {ui.myTree}
+            </Link>
+          )}
+          <Link href="/friends" className="relative text-sm text-muted underline-offset-2 hover:underline">
+            {ui.friends}
+            {requests > 0 && (
+              <span className="ml-1 rounded-full bg-mom px-1.5 py-0.5 text-[11px] font-semibold text-white">{requests}</span>
+            )}
+          </Link>
           {admin && (
             <Link href="/admin" className="text-sm text-muted underline-offset-2 hover:underline">
               {ui.admin}
@@ -222,8 +259,30 @@ function Tree({ lang, people, rootId, admin }: Props) {
           }}
           className="absolute right-3 top-3 z-10 rounded-xl border border-line bg-card px-3 py-2 text-sm font-medium shadow-sm hover:bg-paper"
         >
-          {ui.center}
+          {ui.centerOn(rootName)}
         </button>
+
+        {editable && !hideStart && root.parents.length < 2 && (
+          <div className="absolute bottom-4 left-1/2 z-10 w-[min(92vw,26rem)] -translate-x-1/2 rounded-3xl border border-line bg-card p-5 shadow-xl">
+            <button type="button" onClick={() => setHideStart(true)} aria-label={ui.close} className="absolute right-3 top-3 rounded-full p-1.5 text-muted hover:bg-paper">
+              ✕
+            </button>
+            <p className="font-display text-xl">{ui.startParents}</p>
+            <p className="mt-1 text-sm text-muted">{ui.startParentsBody}</p>
+            <div className="mt-4 flex gap-2">
+              {!root.parents.some((id) => family.byId.get(id)?.gender === "f") && (
+                <button type="button" onClick={() => setAdding({ kind: "parent", gender: "f" })} className="flex-1 rounded-xl border border-mom bg-mom-soft px-3 py-2.5 text-sm font-semibold text-mom hover:brightness-95">
+                  + {ui.addMother}
+                </button>
+              )}
+              {!root.parents.some((id) => family.byId.get(id)?.gender === "m") && (
+                <button type="button" onClick={() => setAdding({ kind: "parent", gender: "m" })} className="flex-1 rounded-xl border border-dad bg-dad-soft px-3 py-2.5 text-sm font-semibold text-dad hover:brightness-95">
+                  + {ui.addFather}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {selected && (
           <PersonPanel
@@ -233,9 +292,38 @@ function Tree({ lang, people, rootId, admin }: Props) {
             id={selected}
             onPick={select}
             onClose={() => setSelected(null)}
+            onEdit={editable ? () => setEditing(selected) : undefined}
+            onAdd={editable ? (kind) => setAdding({ kind, targetId: selected }) : undefined}
           />
         )}
       </div>
+
+      {adding && (
+        <AddDialog
+          lang={lang}
+          family={family}
+          relations={relations}
+          start={adding}
+          onClose={() => setAdding(null)}
+          onAdded={(id) => {
+            setAdding(null);
+            setSelected(id);
+          }}
+        />
+      )}
+      {editing && family.byId.get(editing) && (
+        <EditDialog
+          key={editing}
+          lang={lang}
+          family={family}
+          person={family.byId.get(editing)!}
+          onClose={() => setEditing(null)}
+          onDeleted={() => {
+            setEditing(null);
+            setSelected(null);
+          }}
+        />
+      )}
     </div>
   );
 }

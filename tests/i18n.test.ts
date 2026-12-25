@@ -22,7 +22,7 @@ describe("translations", () => {
 
     it(`${lang} has every UI text`, () => {
       for (const [k, v] of Object.entries(d.ui)) expect(v, `${lang}.ui.${k}`).toBeTruthy();
-      for (const [k, v] of Object.entries(dictionaries.fr.ui)) expect(typeof (d.ui as Record<string, string>)[k], k).toBe(typeof v);
+      for (const [k, v] of Object.entries(dictionaries.fr.ui)) expect(typeof (d.ui as Record<string, unknown>)[k], k).toBe(typeof v);
     });
   }
 });

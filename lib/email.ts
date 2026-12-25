@@ -73,14 +73,8 @@ export const mails = {
     const e = dictionaries[toLang(lang)].email;
     return sendMail({ to, subject: e.resetSubject, text: e.resetBody, button: { label: e.resetButton, url } });
   },
-  approved: (to: string, lang: string) => {
+  friendRequest: (to: string, lang: string, who: string) => {
     const e = dictionaries[toLang(lang)].email;
-    return sendMail({ to, subject: e.approvedSubject, text: e.approvedBody, button: { label: e.approvedButton, url: site() } });
-  },
-  newRequest: (who: string) => {
-    const admin = process.env.ADMIN_EMAIL;
-    if (!admin) return;
-    const e = dictionaries.fr.email;
-    return sendMail({ to: admin, subject: e.newRequestSubject, text: e.newRequestBody(who), button: { label: e.newRequestButton, url: `${site()}/admin` } });
+    return sendMail({ to, subject: e.friendSubject, text: e.friendBody(who), button: { label: e.friendButton, url: `${site()}/friends` } });
   },
 };

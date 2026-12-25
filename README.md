@@ -14,8 +14,10 @@ A real website with an interactive family tree, seen from Danick.
 - You can search for a name, and show the whole family or only one side.
 - It works on a phone and on a computer.
 - French is the main language. Visitors can switch to Dutch, English or Italian, and the relations are translated too.
-- Visitors make an account (Google, or email and a password they choose). Danick approves each account before it can see the tree.
-- Later (part 2): everyone gets their own tree, and friend requests let people see each other's trees.
+- Visitors make an account (email and a password they choose; Google comes later).
+- Everyone builds their own tree on the site: start with your parents, then add grandparents, aunts and uncles (choosing mom's or dad's side), cousins and their children. Each person can have a photo and a short description.
+- Friend requests (search by exact email address) let friends see each other's trees, read only.
+- The design of the tree will change: see `docs/ontwerp-opties.md` for the three options.
 - People whose name we don't know yet still get a place in the tree, and adding a name later is easy.
 
 ## Danick's parents and grandparents
@@ -120,15 +122,31 @@ npm run dev                     # open http://localhost:3000
 
 Without `DATABASE_URL`, a local database is used. Without `GMAIL_USER`/`GMAIL_APP_PASSWORD` (or `RESEND_API_KEY`), emails (confirmation links, password reset) are printed in the terminal. Without Google keys, there is no Google button.
 
-`npm test` checks the relations, the data file, the translations, the tree layout and the access rules.
+`npm test` checks the relations, adding relatives, the sides, input checks, the translations, the tree layout and the access rules.
 
 ### Add a name or a person
 
-Everything is in `data/family.ts`. Replace `name: null` with the name, or copy a line to add someone. The relation to Danick is worked out automatically. Then commit; Vercel puts the new version online.
+On the site: click a person → **Modifier**, or use **+ Ajouter quelqu'un**. The relation and the side (mom/dad) are worked out automatically. Missing people in between (for an aunt: the grandparents) are added as "Nom inconnu".
 
-### Approve an account
+Photos are made small in the browser (max 480 px) and kept in the database. Only the owner of the tree and their friends can open them.
 
-Sign in with the `ADMIN_EMAIL` account and open **Gérer les accès** (`/admin`). You get an email for every new request. Approved people get an email too. Removing access signs them out right away.
+### Friends
+
+**Amis** (`/friends`): search someone by their exact email address and send a request. Once accepted, both can see each other's tree (read only). The other person gets an email.
+
+### Manage accounts
+
+Sign in with the `ADMIN_EMAIL` account and open **Gérer les comptes** (`/admin`). You can block an account; it is signed out right away. The admin does not see other people's trees, unless they are friends.
+
+### The first family (one time)
+
+Danick's family from before is in `tests/fixtures/danick-family.ts`. To put it in the database as the tree of one account (which must exist already):
+
+```
+npx tsx scripts/import-family.ts <email of the account>
+```
+
+It does nothing if that account already has a tree.
 
 ### Put it online (Vercel)
 

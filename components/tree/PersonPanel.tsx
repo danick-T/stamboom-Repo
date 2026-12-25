@@ -2,7 +2,9 @@
 
 import { displayName, type Family } from "@/lib/family";
 import { dictionaries, relationSentence } from "@/lib/i18n";
-import type { Lang, Relation } from "@/lib/types";
+import type { AddKind, Lang, Relation } from "@/lib/types";
+import { kindLabel } from "./AddDialog";
+import { Avatar } from "./Avatar";
 
 type Props = {
   lang: Lang;
@@ -11,9 +13,12 @@ type Props = {
   id: string;
   onPick: (id: string) => void;
   onClose: () => void;
+  /** Only in your own tree. */
+  onEdit?: () => void;
+  onAdd?: (kind: AddKind) => void;
 };
 
-export function PersonPanel({ lang, family, relations, id, onPick, onClose }: Props) {
+export function PersonPanel({ lang, family, relations, id, onPick, onClose, onEdit, onAdd }: Props) {
   const d = dictionaries[lang];
   const ui = d.ui;
   const person = family.byId.get(id);
@@ -37,8 +42,11 @@ export function PersonPanel({ lang, family, relations, id, onPick, onClose }: Pr
     >
       <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
       <div className="flex items-start gap-3">
-        <span className={`mt-2 h-3 w-3 shrink-0 rounded-full ${accent}`} />
-        <div className="min-w-0 flex-1">
+        <div className="relative">
+          <Avatar photo={person.photo} name={person.name} side={person.side} size={64} />
+          <span className={`absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-2 border-card ${accent}`} />
+        </div>
+        <div className="min-w-0 flex-1 pt-1">
           <h2 className={`font-display text-2xl leading-tight ${name ? "" : "italic text-muted"}`}>{name ?? ui.unknownName}</h2>
           {person.nickname && <p className="text-sm text-muted">« {person.nickname} »</p>}
         </div>
@@ -53,6 +61,7 @@ export function PersonPanel({ lang, family, relations, id, onPick, onClose }: Pr
       </div>
 
       <p className="mt-4 rounded-2xl bg-self-soft px-4 py-3 font-display text-lg leading-snug">{sentence}</p>
+      {person.description && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{person.description}</p>}
 
       <dl className="mt-4 space-y-1 text-sm">
         {person.realName && (
@@ -70,6 +79,24 @@ export function PersonPanel({ lang, family, relations, id, onPick, onClose }: Pr
       </dl>
       {!person.name && <p className="mt-3 text-sm text-muted">{ui.unknownHint}</p>}
       {person.uncertain && <p className="mt-3 text-sm text-mom">{ui.uncertain}</p>}
+
+      {onEdit && onAdd && (
+        <div className="mt-4 border-t border-line pt-4">
+          <button type="button" onClick={onEdit} className="w-full rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold hover:bg-paper">
+            {ui.edit}
+          </button>
+          <p className="mb-1.5 mt-3 text-xs font-semibold uppercase tracking-wide text-muted">{ui.quickAdd}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {(["parent", "partner", "child", "sibling"] as const)
+              .filter((k) => k !== "parent" || person.parents.length < 2)
+              .map((k) => (
+                <button key={k} type="button" onClick={() => onAdd(k)} className="rounded-full border border-dashed border-ink/40 px-3 py-1 text-sm hover:bg-paper">
+                  + {kindLabel(ui, k)}
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
 
       {links.map((g) => (
         <div key={g.title} className="mt-4">
