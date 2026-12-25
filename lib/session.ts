@@ -10,11 +10,18 @@ export async function getUser() {
   return session?.user ?? null;
 }
 
-/** Use at the top of every page or action: signed in, email confirmed, not blocked. */
-export async function requireUser() {
+/** Signed in, email confirmed and not blocked; a username may still be missing. */
+export async function requireAccount() {
   const user = await getUser();
   if (!user) redirect("/login");
   if (!canUseSite(user)) redirect("/pending");
+  return user;
+}
+
+/** Use at the top of every page or action: also has a username (older accounts pick one first). */
+export async function requireUser() {
+  const user = await requireAccount();
+  if (!user.username) redirect("/profile");
   return user;
 }
 

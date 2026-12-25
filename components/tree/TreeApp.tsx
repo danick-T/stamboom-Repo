@@ -241,6 +241,9 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
               {ui.admin}
             </Link>
           )}
+          <Link href="/profile" className="text-sm text-muted underline-offset-2 hover:underline">
+            {ui.profileLink}
+          </Link>
           <LogoutButton label={ui.logout} className="text-sm text-muted underline-offset-2 hover:underline" />
         </div>
       </header>

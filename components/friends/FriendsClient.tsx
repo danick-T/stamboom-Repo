@@ -1,81 +1,103 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { answerFriendRequest, removeFriendship, searchUser, sendFriendRequest, type FoundUser } from "@/app/actions/friends";
+import { useEffect, useState, useTransition } from "react";
+import { answerFriendRequest, removeFriendship, searchUsers, sendFriendRequest, type FoundUser } from "@/app/actions/friends";
 import { dictionaries } from "@/lib/i18n";
+import { SEARCH_MIN } from "@/lib/profile";
 import type { Lang } from "@/lib/types";
 
 export function FriendSearch({ lang }: { lang: Lang }) {
   const ui = dictionaries[lang].ui;
-  const [email, setEmail] = useState("");
-  const [result, setResult] = useState<FoundUser | null | "none">(null);
+  const [query, setQuery] = useState("");
+  const [result, setResult] = useState<{ query: string; users: FoundUser[] } | null>(null);
   const [busy, start] = useTransition();
+  const wanted = query.trim();
+  const ready = wanted.replace(/^@/, "").length >= SEARCH_MIN;
 
-  const search = () =>
-    start(async () => {
-      const found = await searchUser(email);
-      setResult(found ?? "none");
-    });
+  // Search a moment after typing stops; an older answer never replaces a newer one.
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      const users = await searchUsers(wanted);
+      if (live) setResult({ query: wanted, users });
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [wanted, ready]);
+
+  const shown = ready && result?.query === wanted ? result.users : null;
+  const update = (id: string, state: FoundUser["state"]) =>
+    setResult((r) => r && { ...r, users: r.users.map((u) => (u.id === id ? { ...u, state } : u)) });
 
   return (
     <section className="mb-8 rounded-2xl border border-line bg-card p-4">
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          search();
-        }}
-      >
-        <label className="min-w-0 flex-1">
-          <span className="sr-only">{ui.searchEmail}</span>
-          <input
-            type="email"
-            required
-            value={email}
-            placeholder={ui.searchEmail}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setResult(null);
-            }}
-            className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-base outline-none focus:border-glow focus:ring-2 focus:ring-glow/30"
-          />
-        </label>
-        <button disabled={busy} className="rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-paper hover:bg-ink/90 disabled:opacity-50">
-          {busy ? ui.saving : ui.searchButton}
-        </button>
-      </form>
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-medium">{ui.searchUserLabel}</span>
+        <input
+          type="search"
+          value={query}
+          placeholder={ui.searchUserPlaceholder}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={100}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-describedby="friend-search-status"
+          className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-base outline-none focus:border-glow focus:ring-2 focus:ring-glow/30"
+        />
+      </label>
 
-      {result === "none" && <p className="mt-3 text-sm text-muted">{ui.notFoundUser}</p>}
-      {result && result !== "none" && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-paper px-3 py-2.5">
-          <p className="min-w-0 flex-1 truncate font-medium">{result.name}</p>
-          {result.state === "self" && <p className="text-sm text-muted">{ui.youThemself}</p>}
-          {result.state === "friends" && (
-            <Link href={`/tree/${result.id}`} className="text-sm font-semibold text-dad underline">
-              {ui.viewTree}
-            </Link>
-          )}
-          {result.state === "sent" && <p className="text-sm text-muted">{ui.requestSent}</p>}
-          {(result.state === "none" || result.state === "received") && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                start(async () => {
-                  const r = await sendFriendRequest(result.id);
-                  if (r.ok) setResult({ ...result, state: result.state === "received" ? "friends" : "sent" });
-                })
-              }
-              className="rounded-lg bg-dad px-3 py-1.5 text-sm font-semibold text-white hover:bg-dad/90 disabled:opacity-50"
-            >
-              {result.state === "received" ? ui.accept : ui.sendRequest}
-            </button>
-          )}
-        </div>
+      <p id="friend-search-status" aria-live="polite" className="mt-2 text-sm text-muted">
+        {wanted && !ready ? ui.searchMinChars : ready && !shown ? ui.searching : shown && shown.length === 0 ? ui.noMatches : ""}
+      </p>
+
+      {shown && shown.length > 0 && (
+        <ul className="mt-1 divide-y divide-line overflow-hidden rounded-xl border border-line bg-paper">
+          {shown.map((u) => (
+            <li key={u.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+              <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-self-soft font-display text-sm font-semibold text-ink">
+                {initialsOf(u.name)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{u.name}</p>
+                {u.username && <p className="truncate text-sm text-muted">@{u.username}</p>}
+              </div>
+              {u.state === "friends" && (
+                <Link href={`/tree/${u.id}`} className="text-sm font-semibold text-dad underline">
+                  {ui.viewTree}
+                </Link>
+              )}
+              {u.state === "sent" && <p className="text-sm text-muted">{ui.requestSent}</p>}
+              {(u.state === "none" || u.state === "received") && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    start(async () => {
+                      const r = await sendFriendRequest(u.id);
+                      if (r.ok) update(u.id, u.state === "received" ? "friends" : "sent");
+                    })
+                  }
+                  className="rounded-lg bg-dad px-3 py-1.5 text-sm font-semibold text-white hover:bg-dad/90 disabled:opacity-50"
+                >
+                  {u.state === "received" ? ui.accept : ui.sendRequest}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
+}
+
+function initialsOf(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
 export function RequestButtons({ lang, requestId, kind }: { lang: Lang; requestId: string; kind: "incoming" | "outgoing" | "friend" }) {

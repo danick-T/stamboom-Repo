@@ -14,9 +14,9 @@ A real website with an interactive family tree, seen from Danick.
 - You can search for a name, and show the whole family or only one side.
 - It works on a phone and on a computer.
 - French is the main language. Visitors can switch to Dutch, English or Italian, and the relations are translated too.
-- Visitors make an account (email and a password they choose; Google comes later).
+- Visitors make an account: first name, last name, a unique **username** (their ID in the app), email, and a password typed twice. Google comes later. They can sign in with their email or their username.
 - Everyone builds their own tree on the site: start with your parents, then add grandparents, aunts and uncles (choosing mom's or dad's side), cousins and their children. Each person can have a photo and a short description.
-- Friend requests (search by exact email address) let friends see each other's trees, read only.
+- Friend requests let friends see each other's trees, read only. Search by name or username (a list appears after 3 letters), or by a full email address.
 - The design of the tree will change: see `docs/ontwerp-opties.md` for the three options.
 - People whose name we don't know yet still get a place in the tree, and adding a name later is easy.
 
@@ -132,7 +132,11 @@ Photos are made small in the browser (max 480 px) and kept in the database. Only
 
 ### Friends
 
-**Amis** (`/friends`): search someone by their exact email address and send a request. Once accepted, both can see each other's tree (read only). The other person gets an email.
+**Amis** (`/friends`): type at least 3 letters of a name or @username and pick someone from the list, or type a full email address, then send a request. Emails are never shown in the list. Once accepted, both can see each other's tree (read only). The other person gets an email.
+
+### Usernames
+
+Every account has a unique username (3 to 30 of a–z, 0–9, `_` and `.`, stored in lowercase). Accounts made before usernames existed are sent to **Profil** (`/profile`) to choose one on their next visit; the same page changes it later.
 
 ### Manage accounts
 
