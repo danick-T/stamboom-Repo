@@ -1,0 +1,213 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element -- private photos come from our own /api/photo */
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { displayName, type Family, initials } from "@/lib/family";
+import { focusGroups, focusLayout, type FocusRole, LABEL_W } from "@/lib/focus";
+import { dictionaries, shortLabel } from "@/lib/i18n";
+import type { Lang, Person, Relation, Side } from "@/lib/types";
+
+type Props = {
+  lang: Lang;
+  family: Family;
+  relations: Map<string, Relation[]>;
+  focusId: string;
+  editable: boolean;
+  onFocus: (id: string) => void;
+  onOpen: () => void;
+  onAdd: (kind: "parent" | "child") => void;
+};
+
+const MOVE = "450ms cubic-bezier(0.2, 0.7, 0.2, 1)";
+
+const tone: Record<Side, { bg: string; border: string; text: string }> = {
+  mom: { bg: "var(--mom-soft)", border: "var(--mom)", text: "color-mix(in srgb, var(--mom) 72%, black)" },
+  dad: { bg: "var(--dad-soft)", border: "var(--dad)", text: "color-mix(in srgb, var(--dad) 72%, black)" },
+  self: { bg: "var(--self-soft)", border: "var(--self)", text: "color-mix(in srgb, var(--self) 60%, black)" },
+};
+
+/** One person large in the middle, their close family around them (see docs/style*.png). */
+export function FocusView({ lang, family, relations, focusId, editable, onFocus, onOpen, onAdd }: Props) {
+  const d = dictionaries[lang];
+  const ui = d.ui;
+  const wrap = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const measure = () => setArea({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const groups = focusGroups(family, focusId);
+  const layout = focusLayout(groups, editable);
+  const { box } = layout;
+
+  // Fit everything, with the person in the middle kept in the middle.
+  const half = Math.max(-box.minX, box.maxX);
+  const needW = half * 2;
+  const needH = box.maxY - box.minY;
+  // Room for the toolbar above the drawing; on a phone it takes two rows.
+  const narrow = area.w > 0 && area.w < 640;
+  const toolbar = narrow ? 108 : 64;
+  const room = { w: area.w - 28, h: area.h - toolbar - 18 };
+  const minScale = narrow ? 0.75 : 0.62;
+  const scale = area.w ? Math.min(1, Math.max(minScale, Math.min(room.w / needW, room.h / needH))) : 1;
+  const drawW = needW * scale;
+  const drawH = needH * scale;
+
+  // On a narrow screen, scroll so the person in the middle is in view.
+  useEffect(() => {
+    const el = wrap.current;
+    // From the final size: while zooming, the drawing is briefly wider than that.
+    if (el) el.scrollTo({ left: Math.max(0, (drawW + 24 - el.clientWidth) / 2), behavior: "smooth" });
+  }, [focusId, drawW]);
+
+  const center = family.byId.get(focusId)!;
+  const roleText: Record<FocusRole, string> = {
+    center: "",
+    parent: ui.roleParent,
+    grandparent: "",
+    auntUncle: ui.roleAuntUncle,
+    sibling: ui.roleSibling,
+    partner: ui.rolePartner,
+    child: ui.roleChild,
+  };
+  const exPartner = (id: string) => center.partners.find((p) => p.id === id)?.status === "ex";
+
+  const rels = relations.get(focusId) ?? [];
+  const relation = shortLabel(d, rels, center.gender);
+  const pill =
+    focusId === family.rootId
+      ? `${relation} · ${ui.owner}`
+      : center.side === "mom"
+        ? `${relation} · ${ui.filterMom}`
+        : center.side === "dad"
+          ? `${relation} · ${ui.filterDad}`
+          : relation;
+
+  return (
+    <div ref={wrap} className="absolute inset-0 overflow-auto [overflow-anchor:none]">
+      <div className="grid min-h-full min-w-full w-max place-items-center px-3 pb-3" style={{ paddingTop: toolbar }}>
+        <div className="relative" style={{ width: drawW, height: drawH }}>
+        <div
+          className="absolute left-0 top-0"
+          style={{ transform: `translate(${half * scale}px, ${-box.minY * scale}px) scale(${scale})`, transformOrigin: "0 0", transition: `transform ${MOVE}` }}
+        >
+          {/* Lines behind the circles */}
+          <svg key={`lines-${focusId}`} className="lines-enter pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1" aria-hidden>
+            {layout.lines.map((l, i) => (
+              <path
+                key={i}
+                d={l.d}
+                fill="none"
+                stroke="var(--line)"
+                strokeWidth={l.style === "solid" ? 2.5 : 2}
+                strokeLinecap="round"
+                strokeDasharray={l.style === "dotted" ? "1 7" : l.style === "dashed" ? "5 6" : undefined}
+              />
+            ))}
+            {layout.equals && (
+              <g stroke="var(--line)" strokeWidth="2.5" strokeLinecap="round">
+                <path d={`M ${layout.equals.x - 10} -4 H ${layout.equals.x + 10}`} />
+                <path d={`M ${layout.equals.x - 10} 4 H ${layout.equals.x + 10}`} />
+              </g>
+            )}
+          </svg>
+
+          {layout.noParents && (
+            <p key={`np-${focusId}`} className="lines-enter absolute w-64 -translate-x-1/2 text-center text-sm italic text-muted" style={{ left: layout.noParents.x, top: layout.noParents.y - 10 }}>
+              {ui.parentsUnknown}
+            </p>
+          )}
+
+          {layout.people.map((p) => {
+            const person = family.byId.get(p.id)!;
+            const name = displayName(person);
+            const isCenter = p.role === "center";
+            const role = p.role === "partner" && exPartner(p.id) ? ui.partnerEx : roleText[p.role];
+            return (
+              <div key={p.id} className="focus-move absolute left-0 top-0" style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: `transform ${MOVE}` }}>
+                <div className="focus-enter relative">
+                  <Circle
+                    person={person}
+                    size={p.size}
+                    strong={isCenter}
+                    faded={p.role === "grandparent"}
+                    label={isCenter ? ui.openDetails : `${name ?? ui.unknownName}${role ? `, ${role}` : ""}`}
+                    onClick={() => (isCenter ? onOpen() : onFocus(p.id))}
+                  />
+                  {!isCenter && (
+                    <div className="pointer-events-none absolute left-0 -translate-x-1/2 text-center leading-tight" style={{ top: p.size / 2 + 6, width: LABEL_W - 6, opacity: p.role === "grandparent" ? 0.8 : 1 }}>
+                      <p className={`truncate font-display text-[13px] font-semibold ${name ? "text-ink" : "italic text-muted"}`}>{name ?? ui.unknownName}</p>
+                      {role && <p className="mt-0.5 truncate text-[11px] text-muted">{role}</p>}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Name and relation under the person in the middle */}
+          <div key={`name-${focusId}`} className="lines-enter absolute left-0 flex w-80 -translate-x-1/2 flex-col items-center" style={{ top: 56 + 12 }}>
+            <h2 className={`font-display text-2xl font-semibold leading-tight ${displayName(center) ? "text-ink" : "italic text-muted"}`}>
+              {displayName(center) ?? ui.unknownName}
+            </h2>
+            <span className="mt-1.5 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wide" style={{ background: tone[center.side].bg, color: tone[center.side].text }}>
+              {pill}
+            </span>
+          </div>
+
+          {layout.add.map((a) => (
+            <div key={`add-${a.kind}`} className="focus-move absolute left-0 top-0" style={{ transform: `translate(${a.x}px, ${a.y}px)`, transition: `transform ${MOVE}` }}>
+              <button
+                type="button"
+                onClick={() => onAdd(a.kind)}
+                aria-label={`+ ${a.kind === "child" ? ui.addChildShort : ui.addParentShort}`}
+                style={{ width: a.size, height: a.size, left: -a.size / 2, top: -a.size / 2 }}
+                className="focus-enter absolute flex flex-col items-center justify-center rounded-full border-2 border-dashed border-line bg-card text-muted transition hover:border-ink/40 hover:text-ink"
+              >
+                <span className="text-lg leading-none">+</span>
+                {a.kind === "parent" && <span className="mt-0.5 text-[11px] font-semibold">{ui.addParentShort}</span>}
+              </button>
+              {a.kind === "child" && (
+                <p className="pointer-events-none absolute left-0 w-24 -translate-x-1/2 text-center text-[11px] font-semibold text-muted" style={{ top: a.size / 2 + 6 }}>
+                  + {ui.addChildShort}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Circle({ person, size, strong, faded, label, onClick }: { person: Person; size: number; strong: boolean; faded: boolean; label: string; onClick: () => void }) {
+  const t = tone[person.side];
+  const style: CSSProperties = {
+    width: size,
+    height: size,
+    left: -size / 2,
+    top: -size / 2,
+    background: t.bg,
+    borderColor: t.border,
+    borderWidth: strong ? 4 : 2,
+    borderStyle: person.name ? "solid" : "dashed",
+    color: t.text,
+    fontSize: size * (strong ? 0.3 : 0.32),
+    opacity: faded ? 0.8 : 1,
+    transition: `width ${MOVE}, height ${MOVE}, left ${MOVE}, top ${MOVE}, font-size ${MOVE}, border-width ${MOVE}, box-shadow 200ms`,
+    boxShadow: strong ? "0 12px 30px -16px rgba(60,40,20,0.45)" : undefined,
+  };
+  return (
+    <button type="button" onClick={onClick} aria-label={label} title={label} style={style} className="absolute flex items-center justify-center overflow-hidden rounded-full font-display font-semibold hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-glow">
+      {person.photo ? <img src={person.photo} alt="" className="h-full w-full object-cover" draggable={false} /> : initials(person)}
+    </button>
+  );
+}

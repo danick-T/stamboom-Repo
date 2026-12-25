@@ -4,6 +4,8 @@ Dit document beschrijft drie mogelijke ontwerpen voor de stamboomweergave van de
 
 Onderaan staat per optie een **kant-en-klare prompt** om te kopiëren.
 
+> **Gekozen (25 december 2026): optie 1, de gecentreerde weergave.** De mockups staan in `style1.png` t/m `style4.png` in deze map. Het is gebouwd in `components/tree/FocusView.tsx` (posities in `lib/focus.ts`). De oude boom blijft bereikbaar via de knop "Arbre complet".
+
 ---
 
 ## Wat de site is (context voor elk ontwerp)

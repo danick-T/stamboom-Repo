@@ -6,12 +6,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LogoutButton } from "@/components/auth/forms";
 import { LangSwitch } from "@/components/LangSwitch";
-import { buildFamily, computeRelations, displayName, findPath } from "@/lib/family";
+import { buildFamily, computeRelations, displayName, findPath, personPath } from "@/lib/family";
 import { dictionaries, shortLabel } from "@/lib/i18n";
 import { CARD_H, CARD_W, layoutFamily, type SideFilter } from "@/lib/layout";
 import type { Lang, Person } from "@/lib/types";
 import { AddDialog, type AddStart } from "./AddDialog";
 import { EditDialog } from "./EditDialog";
+import { FocusView } from "./FocusView";
 import { edgeTypes } from "./edges";
 import { nodeTypes, type PersonData } from "./nodes";
 import { PersonPanel } from "./PersonPanel";
@@ -47,6 +48,10 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
   const [adding, setAdding] = useState<AddStart | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [hideStart, setHideStart] = useState(false);
+  const [view, setView] = useState<"focus" | "full">("focus");
+  const [focusWanted, setFocusWanted] = useState(rootId);
+  // The person in the middle may have been deleted: then back to the root.
+  const focusId = family.byId.has(focusWanted) ? focusWanted : rootId;
   const root = family.byId.get(rootId)!;
   const rootName = displayName(root) ?? "";
   const layout = useMemo(() => layoutFamily(family, filter), [family, filter]);
@@ -144,15 +149,20 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
       if (filter !== "all" && person.side !== "self" && person.side !== filter && !layout.people.some((p) => p.id === id)) {
         setFilter("all");
       }
+      setFocusWanted(id);
+      if (view === "focus") {
+        setSelected((open) => (open ? id : null));
+        return;
+      }
       setSelected(id);
     },
-    [family, filter, layout],
+    [family, filter, layout, view],
   );
 
   // Move the view to the selected person once they are on screen.
   useEffect(() => {
-    if (selected) requestAnimationFrame(() => focus(selected));
-  }, [selected, focus]);
+    if (selected && view === "full") requestAnimationFrame(() => focus(selected));
+  }, [selected, focus, view]);
 
   // Start around Danick, at a zoom that still lets you read the names.
   const centerView = useCallback(() => {
@@ -197,6 +207,7 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
               + {ui.addMember}
             </button>
           )}
+          {view === "full" && (
           <div role="group" className="flex overflow-hidden rounded-xl border border-line bg-card text-sm">
             {filters.map(([value, label]) => (
               <button
@@ -210,6 +221,7 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
               </button>
             ))}
           </div>
+          )}
         </div>
         <div className="flex items-center gap-3">
           <LangSwitch lang={lang} label={ui.language} />
@@ -233,13 +245,29 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
         </div>
       </header>
 
-      <div className="relative flex-1">
+      <div className="relative flex-1 overflow-hidden">
+        {view === "focus" ? (
+          <FocusView
+            lang={lang}
+            family={family}
+            relations={relations}
+            focusId={focusId}
+            editable={editable}
+            onFocus={select}
+            onOpen={() => setSelected(focusId)}
+            onAdd={(kind) => setAdding({ kind, targetId: focusId })}
+          />
+        ) : (
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
-          onNodeClick={(_, node) => node.type === "person" && setSelected(node.id)}
+          onNodeClick={(_, node) => {
+            if (node.type !== "person") return;
+            setSelected(node.id);
+            setFocusWanted(node.id);
+          }}
           onPaneClick={() => setSelected(null)}
           onInit={() => setTimeout(centerView, 0)}
           nodesDraggable={false}
@@ -249,18 +277,27 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
           maxZoom={2}
         >
           <Background gap={28} size={1} color="var(--line)" />
-          <Controls showInteractive={false} position="top-left" />
+          <Controls showInteractive={false} position="bottom-left" />
         </ReactFlow>
+        )}
 
-        <button
-          type="button"
-          onClick={() => {
-            setSelected(rootId);
+        <Toolbar
+          ui={ui}
+          view={view}
+          onView={(v) => {
+            setView(v);
+            setSelected(null);
           }}
-          className="absolute right-3 top-3 z-10 rounded-xl border border-line bg-card px-3 py-2 text-sm font-medium shadow-sm hover:bg-paper"
-        >
-          {ui.centerOn(rootName)}
-        </button>
+          path={view === "focus" ? personPath(family, rootId, focusId).map((id) => ({ id, name: displayName(family.byId.get(id)!) ?? ui.unknownName })) : null}
+          onPick={select}
+          backLabel={ui.backTo(rootName)}
+          onBack={() => {
+            if (view === "focus") {
+              setFocusWanted(rootId);
+              setSelected(null);
+            } else setSelected(rootId);
+          }}
+        />
 
         {editable && !hideStart && root.parents.length < 2 && (
           <div className="absolute bottom-4 left-1/2 z-10 w-[min(92vw,26rem)] -translate-x-1/2 rounded-3xl border border-line bg-card p-5 shadow-xl">
@@ -307,7 +344,8 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
           onClose={() => setAdding(null)}
           onAdded={(id) => {
             setAdding(null);
-            setSelected(id);
+            // In the focus view the new person appears around the middle one.
+            if (view === "full") setSelected(id);
           }}
         />
       )}
@@ -327,3 +365,94 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
     </div>
   );
 }
+
+type ToolbarProps = {
+  ui: (typeof dictionaries)["fr"]["ui"];
+  view: "focus" | "full";
+  onView: (v: "focus" | "full") => void;
+  path: { id: string; name: string }[] | null;
+  onPick: (id: string) => void;
+  backLabel: string;
+  onBack: () => void;
+};
+
+/** Switch between views, the path from the root, and "back to …" (see docs/style2.png). */
+function Toolbar({ ui, view, onView, path, onPick, backLabel, onBack }: ToolbarProps) {
+  const pill = "rounded-full border border-line bg-card shadow-sm";
+  return (
+    <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-start gap-2">
+      <div role="group" className={`pointer-events-auto flex p-0.5 text-sm ${pill}`}>
+        {([
+          ["focus", ui.viewFocus, <FocusIcon key="i" />],
+          ["full", ui.viewFull, <TreeIcon key="i" />],
+        ] as const).map(([v, label, icon]) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => onView(v)}
+            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold transition ${view === v ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+          >
+            {icon}
+            {label}
+          </button>
+        ))}
+      </div>
+      {path && (
+        <nav aria-label={ui.pathLabel} className={`pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto px-3 py-1.5 text-sm ${pill}`}>
+          <PathIcon />
+          {path.map((p, i) => {
+            const last = i === path.length - 1;
+            return (
+              <span key={p.id} className="flex shrink-0 items-center gap-1">
+                {i > 0 && <span aria-hidden className="text-ink">→</span>}
+                <button
+                  type="button"
+                  onClick={() => onPick(p.id)}
+                  aria-current={last ? "page" : undefined}
+                  className={last ? "border-b-2 border-glow font-semibold text-ink" : "text-muted hover:text-ink"}
+                >
+                  {p.name}
+                </button>
+              </span>
+            );
+          })}
+        </nav>
+      )}
+      <button
+        type="button"
+        onClick={onBack}
+        className="pointer-events-auto ml-auto flex items-center gap-1.5 rounded-full border border-self/50 bg-self-soft px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm hover:brightness-[0.98]"
+      >
+        <HomeIcon />
+        {backLabel}
+      </button>
+    </div>
+  );
+}
+
+const icon = { width: 14, height: 14, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+const FocusIcon = () => (
+  <svg {...icon}>
+    <path d="M2 5V2h3M11 2h3v3M14 11v3h-3M5 14H2v-3" />
+    <circle cx="8" cy="8" r="2.2" />
+  </svg>
+);
+const TreeIcon = () => (
+  <svg {...icon}>
+    <rect x="6" y="1.5" width="4" height="3" rx="0.8" />
+    <rect x="1.5" y="11.5" width="4" height="3" rx="0.8" />
+    <rect x="10.5" y="11.5" width="4" height="3" rx="0.8" />
+    <path d="M8 4.5v3M3.5 11.5V8h9v3.5" />
+  </svg>
+);
+const PathIcon = () => (
+  <svg {...icon} className="mr-1 shrink-0 text-glow">
+    <path d="M4 2v4a2 2 0 0 0 2 2h4a2 2 0 0 1 2 2v4M2 4l2-2 2 2M10 12l2 2 2-2" />
+  </svg>
+);
+const HomeIcon = () => (
+  <svg {...icon}>
+    <path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h3V9.5h2V13h3V6.5" />
+  </svg>
+);
