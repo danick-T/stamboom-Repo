@@ -7,6 +7,7 @@ import { authClient } from "@/lib/auth-client";
 import { dictionaries } from "@/lib/i18n";
 import type { Lang } from "@/lib/types";
 import { Button, Field, Notice } from "./AuthShell";
+import { NameFields, UsernameField } from "./ProfileForm";
 
 type Err = { status?: number; code?: string } | null | undefined;
 
@@ -14,7 +15,10 @@ function errorText(ui: (typeof dictionaries)["fr"]["ui"], error: Err) {
   if (!error) return null;
   if (error.status === 429) return ui.errorTooMany;
   if (error.code === "EMAIL_NOT_VERIFIED") return ui.errorNotVerified;
-  if (error.code === "INVALID_EMAIL_OR_PASSWORD") return ui.errorCredentials;
+  if (error.code === "INVALID_EMAIL_OR_PASSWORD" || error.code === "INVALID_USERNAME_OR_PASSWORD") return ui.errorCredentials;
+  if (error.code === "USERNAME_IS_ALREADY_TAKEN") return ui.usernameTaken;
+  if (error.code?.startsWith("USERNAME_") || error.code === "INVALID_USERNAME") return ui.usernameChars;
+  if (error.code === "PROFILE_REQUIRED") return ui.errorProfileRequired;
   return ui.errorGeneric;
 }
 
@@ -72,10 +76,12 @@ export function LoginForm({ lang, google }: { lang: Lang; google: "open" | "soon
     const form = new FormData(e.currentTarget);
     setBusy(true);
     setError(null);
-    const { error } = await authClient.signIn.email({
-      email: String(form.get("email")),
-      password: String(form.get("password")),
-    });
+    const id = String(form.get("identifier")).trim();
+    const password = String(form.get("password"));
+    // An @ in the middle means an email address; otherwise it is a username.
+    const { error } = /.@./.test(id)
+      ? await authClient.signIn.email({ email: id, password })
+      : await authClient.signIn.username({ username: id.replace(/^@/, ""), password });
     setBusy(false);
     if (error) return setError(errorText(ui, error));
     router.push("/");
@@ -93,7 +99,7 @@ export function LoginForm({ lang, google }: { lang: Lang; google: "open" | "soon
         </>
       )}
       <form onSubmit={submit}>
-        <Field label={ui.email} name="email" type="email" autoComplete="email" required />
+        <Field label={ui.emailOrUsername} name="identifier" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
         <Field label={ui.password} name="password" type="password" autoComplete="current-password" required />
         <div className="-mt-2 mb-4 text-right">
           <Link href="/forgot-password" className="text-sm text-muted underline-offset-2 hover:underline">
@@ -119,16 +125,27 @@ export function RegisterForm({ lang, google }: { lang: Lang; google: "open" | "s
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const mismatch = confirm.length > 0 && confirm !== password;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (password !== confirm) return setError(ui.passwordMismatch);
     const form = new FormData(e.currentTarget);
+    const firstName = String(form.get("firstName")).trim();
+    const lastName = String(form.get("lastName")).trim();
     setBusy(true);
     setError(null);
     const { error } = await authClient.signUp.email({
-      name: String(form.get("name")).trim(),
+      // The server builds the full name from the two parts again.
+      name: `${firstName} ${lastName}`,
+      firstName,
+      lastName,
+      username: username.trim().replace(/^@/, "").toLowerCase(),
       email: String(form.get("email")).trim(),
-      password: String(form.get("password")),
+      password,
       callbackURL: "/",
     });
     setBusy(false);
@@ -146,9 +163,32 @@ export function RegisterForm({ lang, google }: { lang: Lang; google: "open" | "s
         </>
       )}
       <form onSubmit={submit}>
-        <Field label={ui.yourName} name="name" autoComplete="name" required maxLength={80} />
+        <NameFields ui={ui} />
+        <UsernameField ui={ui} value={username} onChange={setUsername} />
         <Field label={ui.email} name="email" type="email" autoComplete="email" required />
-        <Field label={ui.password} name="password" type="password" autoComplete="new-password" required minLength={8} hint={ui.passwordHint} />
+        <Field
+          label={ui.password}
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          hint={ui.passwordHint}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <Field
+          label={ui.passwordConfirm}
+          name="confirm"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+          aria-invalid={mismatch}
+          hint={mismatch ? ui.passwordMismatch : undefined}
+        />
         <Button type="submit" disabled={busy}>
           {ui.register}
         </Button>

@@ -22,10 +22,10 @@ export default async function FriendsPage() {
       status: friendship.status,
       fromId: from.id,
       fromName: from.name,
-      fromEmail: from.email,
+      fromUsername: from.username,
       toId: to.id,
       toName: to.name,
-      toEmail: to.email,
+      toUsername: to.username,
     })
     .from(friendship)
     .innerJoin(from, eq(friendship.requesterId, from.id))
@@ -37,7 +37,7 @@ export default async function FriendsPage() {
   const outgoing = rows.filter((r) => r.status === "pending" && r.fromId === me.id);
   const friends = rows
     .filter((r) => r.status === "accepted")
-    .map((r) => (r.fromId === me.id ? { id: r.id, userId: r.toId, name: r.toName, email: r.toEmail } : { id: r.id, userId: r.fromId, name: r.fromName, email: r.fromEmail }));
+    .map((r) => (r.fromId === me.id ? { id: r.id, userId: r.toId, name: r.toName, username: r.toUsername } : { id: r.id, userId: r.fromId, name: r.fromName, username: r.fromUsername }));
 
   const box = "divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card";
   const title = "mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted";
@@ -67,7 +67,7 @@ export default async function FriendsPage() {
                   <p className="truncate font-medium">
                     {r.fromName} <span className="font-normal text-muted">{ui.wantsToBeFriend}</span>
                   </p>
-                  <p className="truncate text-sm text-muted">{r.fromEmail}</p>
+                  {r.fromUsername && <p className="truncate text-sm text-muted">@{r.fromUsername}</p>}
                 </div>
                 <RequestButtons lang={lang} requestId={r.id} kind="incoming" />
               </li>
@@ -86,7 +86,7 @@ export default async function FriendsPage() {
               <li key={f.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{f.name}</p>
-                  <p className="truncate text-sm text-muted">{f.email}</p>
+                  {f.username && <p className="truncate text-sm text-muted">@{f.username}</p>}
                 </div>
                 <Link href={`/tree/${f.userId}`} className="rounded-lg bg-dad px-3 py-1.5 text-sm font-semibold text-white hover:bg-dad/90">
                   {ui.viewTree}
@@ -106,7 +106,7 @@ export default async function FriendsPage() {
               <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{r.toName}</p>
-                  <p className="truncate text-sm text-muted">{r.toEmail}</p>
+                  {r.toUsername && <p className="truncate text-sm text-muted">@{r.toUsername}</p>}
                 </div>
                 <RequestButtons lang={lang} requestId={r.id} kind="outgoing" />
               </li>

@@ -16,6 +16,13 @@ export const user = pgTable("user", {
   role: text("role").notNull().default("member"),
   /** Language for emails, from the site's language switch at sign-up. */
   lang: text("lang").notNull().default("fr"),
+  /**
+   * Unique handle in the app (lowercase, 3–30 of a-z 0-9 _ .), set at sign-up.
+   * Older accounts choose one on their next visit, so it can still be empty.
+   */
+  username: text("username").unique(),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
 });
 
 export const session = pgTable(

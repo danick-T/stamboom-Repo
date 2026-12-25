@@ -43,7 +43,11 @@ export function Field(props: React.InputHTMLAttributes<HTMLInputElement> & { lab
         {...input}
         className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-base outline-none focus:border-glow focus:ring-2 focus:ring-glow/30"
       />
-      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+      {hint && (
+        <span aria-live="polite" className={`mt-1 block text-xs ${input["aria-invalid"] === true ? "text-red-700" : "text-muted"}`}>
+          {hint}
+        </span>
+      )}
     </label>
   );
 }

@@ -1,11 +1,12 @@
 "use server";
 
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, ilike, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { db, schema } from "@/db";
 import { canUseSite } from "@/lib/access";
 import { mails } from "@/lib/email";
 import { requireUser } from "@/lib/session";
+import { searchPrefix } from "@/lib/profile";
 import { cleanId } from "@/lib/validate";
 
 const { user: users, friendship } = schema;
@@ -13,7 +14,8 @@ const { user: users, friendship } = schema;
 export type FoundUser = {
   id: string;
   name: string;
-  state: "none" | "self" | "friends" | "sent" | "received";
+  username: string | null;
+  state: "none" | "friends" | "sent" | "received";
   requestId?: string;
 };
 
@@ -31,24 +33,55 @@ async function between(a: string, b: string) {
   return row ?? null;
 }
 
-/** Only an exact email address finds someone, so nobody can browse all accounts. */
-export async function searchUser(email: unknown): Promise<FoundUser | null> {
+/**
+ * People whose username, first name or last name starts with the text (3+ characters).
+ * An email address only finds someone when it is typed in full, and emails are
+ * never shown, so nobody can collect addresses by typing a few letters.
+ */
+export async function searchUsers(query: unknown): Promise<FoundUser[]> {
   const me = await requireUser();
-  if (typeof email !== "string") return null;
-  const wanted = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wanted) || wanted.length > 200) return null;
-  const [found] = await db.select().from(users).where(eq(sql`lower(${users.email})`, wanted)).limit(1);
-  if (!found || !canUseSite(found)) return null;
-  if (found.id === me.id) return { id: found.id, name: found.name, state: "self" };
-  const link = await between(me.id, found.id);
-  const state: FoundUser["state"] = !link
-    ? "none"
-    : link.status === "accepted"
-      ? "friends"
-      : link.requesterId === me.id
-        ? "sent"
-        : "received";
-  return { id: found.id, name: found.name, state, requestId: link?.id };
+  const prefix = searchPrefix(query);
+  if (!prefix || typeof query !== "string") return [];
+  const raw = query.trim().replace(/^@/, "").toLowerCase();
+  const like = `${prefix}%`;
+  const match = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)
+    ? eq(sql`lower(${users.email})`, raw)
+    : or(
+        ilike(users.username, like),
+        ilike(users.firstName, like),
+        ilike(users.lastName, like),
+        ilike(users.name, like),
+        ilike(users.name, `% ${like}`),
+      );
+  const found = await db
+    .select({ id: users.id, name: users.name, username: users.username })
+    .from(users)
+    .where(and(match, ne(users.id, me.id), eq(users.emailVerified, true), notInArray(users.status, ["blocked", "rejected"])))
+    .orderBy(sql`case when ${users.username} = ${raw} then 0 when ${users.username} ilike ${like} then 1 else 2 end`, users.name)
+    .limit(8);
+  if (!found.length) return [];
+
+  const ids = found.map((u) => u.id);
+  const links = await db
+    .select()
+    .from(friendship)
+    .where(
+      or(
+        and(eq(friendship.requesterId, me.id), inArray(friendship.addresseeId, ids)),
+        and(eq(friendship.addresseeId, me.id), inArray(friendship.requesterId, ids)),
+      ),
+    );
+  return found.map((u) => {
+    const link = links.find((l) => l.requesterId === u.id || l.addresseeId === u.id);
+    const state: FoundUser["state"] = !link
+      ? "none"
+      : link.status === "accepted"
+        ? "friends"
+        : link.requesterId === me.id
+          ? "sent"
+          : "received";
+    return { ...u, state, requestId: link?.id };
+  });
 }
 
 export async function sendFriendRequest(userId: unknown): Promise<{ ok: boolean }> {

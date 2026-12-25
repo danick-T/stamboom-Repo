@@ -1,10 +1,13 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { username } from "better-auth/plugins";
 import { db, schema } from "@/db";
 import { mails } from "./email";
 import { LANG_COOKIE, toLang } from "./i18n";
+import { cleanPersonName, cleanUsername, fullName, USERNAME_MAX, USERNAME_MIN } from "./profile";
 import { siteUrl, trustedOrigins } from "./site-url";
 
 const isAdminEmail = (email: string) =>
@@ -51,7 +54,24 @@ export const auth = betterAuth({
       status: { type: "string", defaultValue: "active", input: false },
       role: { type: "string", defaultValue: "member", input: false },
       lang: { type: "string", defaultValue: "fr", input: false },
+      firstName: { type: "string", required: false, input: true },
+      lastName: { type: "string", required: false, input: true },
     },
+  },
+  hooks: {
+    // Signing up with email: first name, last name and username are required,
+    // and the full name is made from the two parts.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") return;
+      const body = (ctx.body ?? {}) as Record<string, unknown>;
+      const firstName = cleanPersonName(body.firstName);
+      const lastName = cleanPersonName(body.lastName);
+      const handle = cleanUsername(body.username);
+      if (!firstName || !lastName || !handle) {
+        throw new APIError("BAD_REQUEST", { code: "PROFILE_REQUIRED", message: "First name, last name and a valid username are required" });
+      }
+      return { context: { body: { ...body, firstName, lastName, username: handle, name: fullName(firstName, lastName) } } };
+    }),
   },
   databaseHooks: {
     user: {
@@ -74,10 +94,20 @@ export const auth = betterAuth({
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
       "/sign-up/email": { window: 60, max: 3 },
+      "/sign-in/username": { window: 60, max: 5 },
+      "/is-username-available": { window: 60, max: 30 },
       "/request-password-reset": { window: 60, max: 3 },
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    username({
+      minUsernameLength: USERNAME_MIN,
+      maxUsernameLength: USERNAME_MAX,
+      usernameValidator: (value) => /^[a-zA-Z0-9_.]+$/.test(value),
+      displayUsername: false,
+    }),
+    nextCookies(),
+  ],
 });
 
 export type AuthUser = typeof auth.$Infer.Session.user;

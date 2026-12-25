@@ -50,7 +50,7 @@ export default async function AdminPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{u.name}</p>
                       <p className="truncate text-sm text-muted">
-                        {u.email} · {ui.signedUpOn} {date.format(u.createdAt)}
+                        {u.username ? `@${u.username} · ` : ""}{u.email} · {ui.signedUpOn} {date.format(u.createdAt)}
                       </p>
                     </div>
                     <form action={setBlocked}>
