@@ -132,6 +132,8 @@ export type Dictionary = {
     errPhoto: string;
     welcomeTitle: string;
     welcomeBody: string;
+    skipTree: string;
+    skipTreeHint: string;
     createTree: string;
     startParents: string;
     startParentsBody: string;

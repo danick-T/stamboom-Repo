@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createMyTree } from "@/app/actions/tree";
 import { AuthShell, Notice } from "@/components/auth/AuthShell";
@@ -44,6 +45,12 @@ export function Welcome({ lang, defaultName }: { lang: Lang; defaultName: string
       >
         {busy ? ui.saving : ui.createTree}
       </button>
+      <p className="mt-4 text-center text-sm text-muted">
+        <Link href="/friends" className="underline underline-offset-2 hover:text-ink">
+          {ui.skipTree}
+        </Link>
+        <span className="mt-0.5 block text-xs">{ui.skipTreeHint}</span>
+      </p>
       <LogoutButton label={ui.logout} className="mt-3 w-full text-center text-sm text-muted underline-offset-2 hover:underline" />
     </AuthShell>
   );

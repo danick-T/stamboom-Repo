@@ -140,6 +140,8 @@ export const nl: Dictionary = {
     errPhoto: "Deze foto kon niet gebruikt worden. Probeer een andere afbeelding (JPG of PNG).",
     welcomeTitle: "Welkom! Laten we je stamboom beginnen.",
     welcomeBody: "Jij staat in het midden van je stamboom. Hoe wil je erin staan?",
+    skipTree: "Doorgaan zonder stamboom",
+    skipTreeHint: "Je kunt je stamboom later maken. Intussen kun je de stamboom van je vrienden bekijken.",
     createTree: "Mijn stamboom maken",
     startParents: "Begin met je ouders",
     startParentsBody: "Daarna kun je grootouders, ooms, tantes en neven en nichten toevoegen. Weet je een naam niet? Voeg de persoon toch toe.",

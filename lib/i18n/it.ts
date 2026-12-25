@@ -143,6 +143,8 @@ export const it: Dictionary = {
     errPhoto: "Questa foto non si può usare. Prova un'altra immagine (JPG o PNG).",
     welcomeTitle: "Benvenuto! Iniziamo il tuo albero.",
     welcomeBody: "Sei al centro del tuo albero. Come vuoi apparire?",
+    skipTree: "Continua senza albero",
+    skipTreeHint: "Potrai creare il tuo albero più tardi. Intanto puoi vedere gli alberi dei tuoi amici.",
     createTree: "Crea il mio albero",
     startParents: "Inizia dai tuoi genitori",
     startParentsBody: "Poi potrai aggiungere nonni, zii e cugini. Non conosci un nome? Aggiungi comunque la persona.",

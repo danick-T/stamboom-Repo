@@ -213,7 +213,7 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
         </div>
         <div className="flex items-center gap-3">
           <LangSwitch lang={lang} label={ui.language} />
-          {!editable && (
+          {!editable && !admin && (
             <Link href="/" className="text-sm text-muted underline-offset-2 hover:underline">
               {ui.myTree}
             </Link>
