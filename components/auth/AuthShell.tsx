@@ -1,36 +1,41 @@
 import type { ReactNode } from "react";
+import { Logo } from "@/components/brand/Logo";
 import { LangSwitch } from "@/components/LangSwitch";
+import { APP_NAME } from "@/lib/brand";
 import type { Dictionary } from "@/lib/i18n/types";
 import type { Lang } from "@/lib/types";
 
 export function AuthShell({ d, lang, title, children }: { d: Dictionary; lang: Lang; title: string; children: ReactNode }) {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <div className="mb-6 text-center">
-        <TreeMark />
-        <p className="mt-3 font-display text-3xl text-ink">{d.ui.appName}</p>
-        <p className="text-sm text-muted">{d.ui.tagline}</p>
+    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-forest px-4 py-10">
+      <Leaves />
+      <div className="relative mb-6 flex flex-col items-center text-center">
+        <Logo size={76} title={APP_NAME} className="rounded-[22px] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.6)] ring-1 ring-white/10" />
+        <p className="mt-4 font-display text-4xl font-semibold tracking-tight text-cream">{APP_NAME}</p>
+        <p className="mt-1 text-sm text-leaf-light">{d.ui.tagline}</p>
       </div>
-      <section className="w-full max-w-sm rounded-2xl border border-line bg-card p-6 shadow-[0_10px_40px_-20px_rgba(60,40,20,0.35)]">
-        <h1 className="mb-5 font-display text-xl">{title}</h1>
+      <section className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-card p-6 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.55)]">
+        <span aria-hidden className="absolute inset-x-6 top-0 h-1 rounded-b-full bg-gradient-to-r from-leaf-light via-leaf to-peach" />
+        <h1 className="mb-5 font-display text-xl text-forest">{title}</h1>
         {children}
       </section>
-      <div className="mt-6">
-        <LangSwitch lang={lang} label={d.ui.language} />
+      <div className="relative mt-6">
+        <LangSwitch lang={lang} label={d.ui.language} tone="dark" />
       </div>
     </main>
   );
 }
 
-function TreeMark() {
+/** Soft leaf shapes in the logo colours behind the auth pages. */
+function Leaves() {
   return (
-    <svg viewBox="0 0 64 64" className="mx-auto h-12 w-12" aria-hidden>
-      <circle cx="32" cy="10" r="7" fill="var(--self)" />
-      <circle cx="12" cy="34" r="7" fill="var(--mom)" />
-      <circle cx="52" cy="34" r="7" fill="var(--dad)" />
-      <circle cx="32" cy="56" r="6" fill="var(--ink)" />
-      <path d="M32 17v16M32 33 12 34M32 33l20 1M32 33v17" stroke="var(--line)" strokeWidth="3" fill="none" strokeLinecap="round" />
-    </svg>
+    <div aria-hidden className="pointer-events-none absolute inset-0">
+      <span className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-leaf-light/15 blur-2xl" />
+      <span className="absolute -right-20 top-1/3 h-72 w-72 rounded-full bg-leaf/15 blur-2xl" />
+      <span className="absolute -bottom-28 left-1/4 h-96 w-96 rounded-full bg-peach/10 blur-3xl" />
+      <span className="absolute bottom-10 right-1/4 h-24 w-24 rounded-full bg-leaf-light/10" />
+      <span className="absolute left-[12%] top-[58%] h-14 w-14 rounded-full bg-leaf/15" />
+    </div>
   );
 }
 
@@ -56,7 +61,7 @@ export function Button(props: React.ButtonHTMLAttributes<HTMLButtonElement> & { 
   const { variant = "primary", className = "", ...rest } = props;
   const style =
     variant === "primary"
-      ? "bg-ink text-paper hover:bg-ink/90"
+      ? "bg-forest text-cream hover:bg-forest-2"
       : "border border-line bg-white text-ink hover:bg-paper";
   return (
     <button

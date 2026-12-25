@@ -1,3 +1,4 @@
+import { barLink, TopBar } from "@/components/brand/TopBar";
 import { desc } from "drizzle-orm";
 import Link from "next/link";
 import { LogoutButton } from "@/components/auth/forms";
@@ -22,24 +23,23 @@ export default async function AdminPage() {
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
 
   return (
+    <>
+    <TopBar>
+      <LangSwitch lang={lang} label={ui.language} tone="dark" />
+      <Link href="/friends" className={barLink}>
+        {ui.friends}
+      </Link>
+      <LogoutButton label={ui.logout} className={barLink} />
+    </TopBar>
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <h1 className="font-display text-3xl">{ui.adminTitle}</h1>
-        <div className="flex items-center gap-3 text-sm text-muted">
-          <LangSwitch lang={lang} label={ui.language} />
-          <Link href="/friends" className="underline-offset-2 hover:underline">
-            {ui.friends}
-          </Link>
-          <LogoutButton label={ui.logout} className="underline-offset-2 hover:underline" />
-        </div>
-      </div>
+      <h1 className="mb-6 font-display text-3xl text-forest">{ui.adminTitle}</h1>
       {groups.map((g) => {
         const list = others.filter((u) => isBlocked(u) === g.blocked);
         return (
           <section key={g.title} className="mb-8">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted">
               {g.title}
-              <span className="rounded-full bg-line/60 px-2 py-0.5 text-xs text-ink">{list.length}</span>
+              <span className="rounded-full bg-leaf-soft px-2 py-0.5 text-xs font-semibold text-forest">{list.length}</span>
             </h2>
             {list.length === 0 ? (
               <p className="text-sm text-muted">{ui.nobody}</p>
@@ -72,5 +72,6 @@ export default async function AdminPage() {
         );
       })}
     </main>
+    </>
   );
 }

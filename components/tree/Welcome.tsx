@@ -41,7 +41,7 @@ export function Welcome({ lang, defaultName }: { lang: Lang; defaultName: string
             if (!r.ok) setError(true);
           })
         }
-        className="w-full rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-paper hover:bg-ink/90 disabled:opacity-50"
+        className="w-full rounded-xl bg-forest px-4 py-2.5 text-sm font-semibold text-cream hover:bg-forest-2 disabled:opacity-50"
       >
         {busy ? ui.saving : ui.createTree}
       </button>

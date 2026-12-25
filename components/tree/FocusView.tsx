@@ -91,7 +91,11 @@ export function FocusView({ lang, family, relations, focusId, editable, onFocus,
           : relation;
 
   return (
-    <div ref={wrap} className="absolute inset-0 overflow-auto [overflow-anchor:none]">
+    <div
+      ref={wrap}
+      className="absolute inset-0 overflow-auto [overflow-anchor:none]"
+      style={{ background: "radial-gradient(ellipse 60% 55% at 50% 58%, color-mix(in srgb, var(--leaf-light) 26%, transparent), transparent 70%)" }}
+    >
       <div className="grid min-h-full min-w-full w-max place-items-center px-3 pb-3" style={{ paddingTop: toolbar }}>
         <div className="relative" style={{ width: drawW, height: drawH }}>
         <div

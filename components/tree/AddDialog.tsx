@@ -186,7 +186,7 @@ export function AddDialog({ lang, family, relations, start, onClose, onAdded }: 
         <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-paper">
           {ui.cancel}
         </button>
-        <button type="button" disabled={!ready || busy} onClick={submit} className="rounded-xl bg-ink px-5 py-2.5 text-sm font-semibold text-paper hover:bg-ink/90 disabled:opacity-50">
+        <button type="button" disabled={!ready || busy} onClick={submit} className="rounded-xl bg-forest px-5 py-2.5 text-sm font-semibold text-cream hover:bg-forest-2 disabled:opacity-50">
           {busy ? ui.saving : ui.add}
         </button>
       </div>
