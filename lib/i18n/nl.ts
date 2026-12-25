@@ -31,6 +31,7 @@ export const nl: Dictionary = {
     tagline: "De stamboom van Danick",
     unknownName: "Naam onbekend",
     unknownHint: "Naam nog niet bekend",
+    someone: "Deze persoon",
     uncertain: "Plaats in de stamboom nog te bevestigen",
     search: "Zoek een naam…",
     noResults: "Niets gevonden",

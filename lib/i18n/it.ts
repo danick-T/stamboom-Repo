@@ -34,6 +34,7 @@ export const it: Dictionary = {
     tagline: "L'albero genealogico di Danick",
     unknownName: "Nome sconosciuto",
     unknownHint: "Nome non ancora noto",
+    someone: "Questa persona",
     uncertain: "Posto nell'albero da confermare",
     search: "Cerca un nome…",
     noResults: "Nessun risultato",

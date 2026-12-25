@@ -23,6 +23,7 @@ export type Dictionary = {
     tagline: string;
     unknownName: string;
     unknownHint: string;
+    someone: string;
     uncertain: string;
     search: string;
     noResults: string;

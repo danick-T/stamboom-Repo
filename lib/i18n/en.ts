@@ -31,6 +31,7 @@ export const en: Dictionary = {
     tagline: "Danick's family tree",
     unknownName: "Name unknown",
     unknownHint: "Name not known yet",
+    someone: "This person",
     uncertain: "Place in the tree still to be confirmed",
     search: "Search a name…",
     noResults: "Nothing found",

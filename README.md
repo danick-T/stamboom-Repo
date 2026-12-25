@@ -1,6 +1,6 @@
 # Danick's family tree
 
-This file describes the family and the website we will build from it. The website comes later, on Danick's PC, with Next.js.
+This file describes the family and the website built from it (Next.js, in this repository). How to run it is at the end.
 
 Danick has confirmed how everyone is connected. Names we don't know yet are listed near the end.
 
@@ -14,7 +14,8 @@ A real website with an interactive family tree, seen from Danick.
 - You can search for a name, and show the whole family or only one side.
 - It works on a phone and on a computer.
 - French is the main language. Visitors can switch to Dutch, English or Italian, and the relations are translated too.
-- Only family can open it, with a password.
+- Visitors make an account (Google, or email and a password they choose). Danick approves each account before it can see the tree.
+- Later (part 2): everyone gets their own tree, and friend requests let people see each other's trees.
 - People whose name we don't know yet still get a place in the tree, and adding a name later is easy.
 
 ## Danick's parents and grandparents
@@ -99,5 +100,40 @@ There are two different people called Tonton Roger, one on each side. There are 
 - Keep all people in one data file, separate from the design. Each person has an id, a name, a side, their parents and their partners.
 - Work out the relation to Danick from those links, so a new person gets the right relation automatically. Special roles such as godfather are added by hand.
 - Write the relations separately for each language, because they don't translate word for word. For example, "cousin" is "cousin" or "cousine" in French, and "neef" or "nicht" in Dutch. That means each person also needs a gender in the data file.
-- Check the password on the server, so the names never reach someone who hasn't entered it. Keep the password out of the code, and keep the site out of search engines.
+- Check the account on the server, so the names never reach someone who isn't approved. Keep secrets out of the code, and keep the site out of search engines.
 - The private and joking remarks from the handwritten notes stay off the website unless Danick wants them.
+
+## Who is the blood relative in each couple
+
+Danick confirmed: Tata Jeanne (Lydie's sister), Tonton Roger on dad's side (William's brother; Tata Pauline is his partner), Papa Docta (William's brother) and Tata Angèle (William's sister). Enzo's mom is Mama Marie Rose's child from another relationship, and Kathy is Tata Pauline's child. For Michelle's parents it is not known yet which one is William's brother or sister.
+
+## The website
+
+### Run it on your PC
+
+```
+npm install
+cp .env.example .env.local      # then fill in BETTER_AUTH_SECRET, BETTER_AUTH_URL and ADMIN_EMAIL
+npm run db:migrate              # creates the local database in .data/
+npm run dev                     # open http://localhost:3000
+```
+
+Without `DATABASE_URL`, a local database is used. Without `RESEND_API_KEY`, emails (confirmation links, password reset) are printed in the terminal. Without Google keys, there is no Google button.
+
+`npm test` checks the relations, the data file, the translations, the tree layout and the access rules.
+
+### Add a name or a person
+
+Everything is in `data/family.ts`. Replace `name: null` with the name, or copy a line to add someone. The relation to Danick is worked out automatically. Then commit; Vercel puts the new version online.
+
+### Approve an account
+
+Sign in with the `ADMIN_EMAIL` account and open **Gérer les accès** (`/admin`). You get an email for every new request. Approved people get an email too. Removing access signs them out right away.
+
+### Put it online (Vercel)
+
+1. Create a Neon Postgres database (Vercel → Storage → Neon) and copy its URL into `DATABASE_URL`.
+2. Add the variables from `.env.example` in Vercel → Settings → Environment Variables (`BETTER_AUTH_URL` = the site address).
+3. Run `npm run db:migrate` once with `DATABASE_URL` set to the Neon URL.
+4. Google login: in Google Cloud Console create an OAuth client (web) with redirect URI `https://<site>/api/auth/callback/google` (and `http://localhost:3000/api/auth/callback/google` for your PC).
+5. Emails: create a Resend API key; to send from your own address, verify a domain in Resend and set `EMAIL_FROM`.
