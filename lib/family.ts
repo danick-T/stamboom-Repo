@@ -230,3 +230,52 @@ export function withSides(list: Person[], rootId: string): Person[] {
   const sides = computeSides(buildFamily(list, rootId));
   return list.map((p) => ({ ...p, side: sides.get(p.id) ?? "self" }));
 }
+
+// ── Focus view helpers ────────────────────────────────────────────────────
+
+/** "AL" for Aline, "TB" for Tata Berthe, "AR" for Amos-rene, "?" when unknown. */
+export function initials(p: Person): string {
+  const name = displayName(p);
+  if (!name) return "?";
+  const words = name.split(/[\s-]+/).filter((w) => /\p{L}/u.test(w));
+  const letters = words.length >= 2 ? words[0][0] + words[1][0] : (words[0] ?? name).slice(0, 2);
+  return letters.toLocaleUpperCase();
+}
+
+/** A person's parents as [mother, father] (by gender; otherwise in order). */
+export function orderedParents(f: Family, id: string): string[] {
+  const ps = (f.byId.get(id)?.parents ?? []).filter((p) => f.byId.has(p));
+  if (ps.length < 2) return ps;
+  const [a, b] = ps.map((p) => f.byId.get(p)!);
+  return a.gender === "m" || b.gender === "f" ? [b.id, a.id] : [a.id, b.id];
+}
+
+/**
+ * The people between two people, both included. Goes through parents and
+ * children first; partners only when there is no other way.
+ */
+export function personPath(f: Family, from: string, to: string): string[] {
+  const search = (withPartners: boolean) => {
+    const prev = new Map<string, string | null>([[from, null]]);
+    const queue = [from];
+    while (queue.length) {
+      const cur = queue.shift()!;
+      if (cur === to) break;
+      const next = [
+        ...(f.byId.get(cur)?.parents ?? []),
+        ...childrenOf(f, cur),
+        ...(withPartners ? partnersOf(f, cur) : []),
+      ];
+      for (const n of next) {
+        if (!f.byId.has(n) || prev.has(n)) continue;
+        prev.set(n, cur);
+        queue.push(n);
+      }
+    }
+    if (!prev.has(to)) return null;
+    const path: string[] = [];
+    for (let cur: string | null = to; cur !== null; cur = prev.get(cur) ?? null) path.push(cur);
+    return path.reverse();
+  };
+  return search(false) ?? search(true) ?? [from];
+}
