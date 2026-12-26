@@ -17,6 +17,33 @@ export type PlanError = "notFound" | "twoParents" | "notPartner" | "noSide";
 
 export const isRef = (id: string) => id.startsWith("new:");
 
+/** Everyone below a person: children, grandchildren, … */
+function descendants(f: Family, id: string): Set<string> {
+  const found = new Set<string>();
+  const todo = [id];
+  while (todo.length) {
+    for (const c of f.children.get(todo.pop()!) ?? []) {
+      if (found.has(c)) continue;
+      found.add(c);
+      todo.push(c);
+    }
+  }
+  return found;
+}
+
+/** May `parent` be a parent of `child`? Not themself, not someone of another tree, never a loop. */
+export function canBeParent(f: Family, child: string, parent: string): boolean {
+  if (parent === child || !f.byId.has(parent) || !f.byId.has(child)) return false;
+  return !descendants(f, child).has(parent);
+}
+
+/** A person's new parents: at most two different people who can be their parent, or null. */
+export function cleanParents(f: Family, child: string, ids: string[]): string[] | null {
+  const unique = [...new Set(ids)];
+  if (unique.length > 2) return null;
+  return unique.every((p) => canBeParent(f, child, p)) ? unique : null;
+}
+
 /**
  * What to create when a relative is added. Missing people in between (for
  * an aunt: the grandparents) are made as "name not known yet".
@@ -53,7 +80,17 @@ export function planAddRelative(f: Family, req: AddRequest): Plan | { error: Pla
     for (const parent of parents) plan.parentLinks.push({ parent, child: id });
     return id;
   };
-  const addChild = (of: string, draft: PersonDraft, other?: string | null): string | PlanError => {
+  /** A half-brother or half-sister: one parent in common, maybe another of their own. */
+  const addHalfSibling = (of: string, draft: PersonDraft, share: string, other?: string | null): string | PlanError => {
+    const parents = parentsOf(of);
+    if (!parents.includes(share)) return "notFound";
+    if (other && (!f.byId.has(other) || parents.includes(other) || other === of)) return "notFound";
+    const id = create(draft);
+    plan.parentLinks.push({ parent: share, child: id });
+    if (other) plan.parentLinks.push({ parent: other, child: id });
+    return id;
+  };
+  const addChild =(of: string, draft: PersonDraft, other?: string | null): string | PlanError => {
     if (other) {
       const partners = f.byId.get(of)?.partners.map((p) => p.id) ?? [];
       if (!partners.includes(other)) return "notPartner";
@@ -86,7 +123,9 @@ export function planAddRelative(f: Family, req: AddRequest): Plan | { error: Pla
       result = exists(target) ? addChild(target, req.person, req.otherParentId) : "notFound";
       break;
     case "sibling":
-      result = exists(target) ? addSibling(target, req.person) : "notFound";
+      if (!exists(target)) result = "notFound";
+      else if (req.shareParent) result = addHalfSibling(target, req.person, req.shareParent, req.otherParentId);
+      else result = addSibling(target, req.person);
       break;
     case "grandparent":
     case "auntUncle": {

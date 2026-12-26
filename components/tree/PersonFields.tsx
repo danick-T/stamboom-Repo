@@ -17,10 +17,11 @@ export type PersonForm = {
   realName: string;
   location: string;
   description: string;
+  deceased: boolean;
 };
 
 export const emptyForm = (gender: Gender = "u"): PersonForm => ({
-  name: "", unknown: false, gender, prefix: "", nickname: "", realName: "", location: "", description: "",
+  name: "", unknown: false, gender, prefix: "", nickname: "", realName: "", location: "", description: "", deceased: false,
 });
 
 export const formFromPerson = (p: Person): PersonForm => ({
@@ -32,6 +33,7 @@ export const formFromPerson = (p: Person): PersonForm => ({
   realName: p.realName ?? "",
   location: p.location ?? "",
   description: p.description ?? "",
+  deceased: !!p.deceased,
 });
 
 export const draftFromForm = (f: PersonForm): PersonDraft => ({
@@ -42,6 +44,7 @@ export const draftFromForm = (f: PersonForm): PersonDraft => ({
   realName: f.realName.trim() || undefined,
   location: f.location.trim() || undefined,
   description: f.description.trim() || undefined,
+  deceased: f.deceased ? true : undefined,
 });
 
 /** Filled in enough to save? */
@@ -61,7 +64,20 @@ function TextField({ label, value, onChange, max, hint }: { label: string; value
 }
 
 /** Name, gender and the optional details of one person. */
-export function PersonFields({ d, form, onChange, canBeUnknown = true }: { d: Dictionary; form: PersonForm; onChange: (f: PersonForm) => void; canBeUnknown?: boolean }) {
+export function PersonFields({
+  d,
+  form,
+  onChange,
+  canBeUnknown = true,
+  canBeDeceased = true,
+}: {
+  d: Dictionary;
+  form: PersonForm;
+  onChange: (f: PersonForm) => void;
+  canBeUnknown?: boolean;
+  /** Off for yourself (the root). */
+  canBeDeceased?: boolean;
+}) {
   const ui = d.ui;
   const set = <K extends keyof PersonForm>(k: K, v: PersonForm[K]) => onChange({ ...form, [k]: v });
   const [more, setMore] = useState(!!(form.prefix || form.nickname || form.realName || form.location));
@@ -83,6 +99,12 @@ export function PersonFields({ d, form, onChange, canBeUnknown = true }: { d: Di
         options={[["f", ui.genderF], ["m", ui.genderM], ["u", ui.genderU]]}
         onChange={(g) => set("gender", g)}
       />
+      {canBeDeceased && (
+        <label className="mb-4 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.deceased} onChange={(e) => set("deceased", e.target.checked)} className="h-4 w-4 accent-[var(--ink)]" />
+          {ui.deceasedInput}
+        </label>
+      )}
       {more ? (
         <>
           <TextField label={ui.prefixInput} value={form.prefix} max={LIMITS.prefix} onChange={(v) => set("prefix", v)} />

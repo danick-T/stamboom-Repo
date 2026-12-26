@@ -8,7 +8,8 @@ import type { NavBadges, NavItem } from "@/components/nav/types";
 import { canEditRole, canManageRole, type TreeRole } from "@/lib/access";
 import { buildFamily, computeRelations, displayName, findPath, personPath } from "@/lib/family";
 import { dictionaries, shortLabel } from "@/lib/i18n";
-import { CARD_H, CARD_W, layoutFamily, type SideFilter } from "@/lib/layout";
+import { generationLabel, kinChip, kinColor, kinMap } from "@/lib/kin";
+import { CARD_H, CARD_W, layoutFamily, ROW_H, rowGenerations, type SideFilter } from "@/lib/layout";
 import type { Lang, Person } from "@/lib/types";
 import { AddDialog, type AddStart } from "./AddDialog";
 import { EditDialog } from "./EditDialog";
@@ -16,7 +17,8 @@ import { FocusView } from "./FocusView";
 import { IllustratedView } from "./IllustratedView";
 import { InviteDialog } from "./InviteDialog";
 import { edgeTypes } from "./edges";
-import { nodeTypes, type PersonData } from "./nodes";
+import { Legend } from "./Legend";
+import { nodeTypes, type BandData, type PersonData, type UnionData } from "./nodes";
 import { PersonPanel, setPanelFolded } from "./PersonPanel";
 import { SearchBox } from "./SearchBox";
 
@@ -52,6 +54,8 @@ function Tree({ lang, people, rootId, startId, admin, role, counts, viewerName }
   const flow = useReactFlow();
   const family = useMemo(() => buildFamily(people, rootId), [people, rootId]);
   const relations = useMemo(() => computeRelations(family), [family]);
+  // Generation and kind of link of everyone, for the colours of the full tree.
+  const kin = useMemo(() => kinMap(family), [family]);
   const [filter, setFilter] = useState<SideFilter>("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState<AddStart | null>(null);
@@ -71,13 +75,35 @@ function Tree({ lang, people, rootId, startId, admin, role, counts, viewerName }
     () => (selected && selected !== rootId ? findPath(layout.edges, selected, rootId) : null),
     [layout, selected, rootId],
   );
+  // The selected person's own parents light up too (with the point where
+  // they meet), even when the line to the root goes another way.
+  const parentsLit = useMemo(() => {
+    const nodes = new Set<string>();
+    const edges = new Set<string>();
+    if (!selected) return { nodes, edges };
+    for (const e of layout.edges) {
+      if (e.kind !== "child" || e.target !== selected) continue;
+      nodes.add(e.source);
+      edges.add(e.id);
+      if (!e.source.startsWith("u:")) continue;
+      for (const p of layout.edges) {
+        if (p.kind === "partner" && p.target === e.source) {
+          nodes.add(p.source);
+          edges.add(p.id);
+        }
+      }
+    }
+    return { nodes, edges };
+  }, [layout, selected]);
 
   const nodes = useMemo<Node[]>(() => {
-    const onPath = new Set(path?.nodes ?? []);
+    const onPath = new Set([...(path?.nodes ?? []), ...parentsLit.nodes]);
     const people: Node<PersonData>[] = layout.people.map((p) => {
       const person = family.byId.get(p.id)!;
       const state: PersonData["state"] =
         p.id === selected ? "selected" : !selected ? "normal" : onPath.has(p.id) || (selected === rootId && p.id === rootId) ? "path" : "dim";
+      const k = kin.get(p.id) ?? { gen: 0, kin: "blood" as const };
+      const color = kinColor(k.gen, k.kin);
       return {
         id: p.id,
         type: "person",
@@ -94,24 +120,65 @@ function Tree({ lang, people, rootId, startId, admin, role, counts, viewerName }
           root: p.id === rootId,
           account: person.account ? ui.hasAccount : undefined,
           state,
+          fill: color.fill,
+          border: color.border,
+          accent: color.accent,
+          dashed: color.dashed,
+          chip: kinChip(ui, k.kin),
+          deceased: person.deceased ? ui.deceased : undefined,
         },
       };
     });
-    const unions: Node[] = layout.unions.map((u) => ({
+    const unions: Node<UnionData>[] = layout.unions.map((u) => ({
       id: u.id,
       type: "union",
       position: { x: u.x - 2, y: u.y },
       draggable: false,
       selectable: false,
-      data: {},
+      data: { ex: u.ex, label: u.ex ? ui.heartEx : ui.heartTogether, dim: !!selected && !onPath.has(u.id) },
     }));
-    return [...people, ...unions];
-  }, [layout, family, relations, selected, path, rootId, d, ui.unknownName, ui.hasAccount, ui.owner, role]);
+    // A faint band behind every generation, wide enough for the whole tree.
+    const bands: Node<BandData>[] = [];
+    if (layout.people.length) {
+      const labelWidth = 240;
+      const minX = Math.min(...layout.people.map((p) => p.x)) - labelWidth;
+      const maxX = Math.max(...layout.people.map((p) => p.x)) + CARD_W + 60;
+      for (const row of rowGenerations(layout.people, (id) => kin.get(id)?.gen)) {
+        const c = kinColor(row.gen, "blood");
+        const width = maxX - minX;
+        bands.push({
+          id: `band:${row.y}`,
+          type: "band",
+          position: { x: minX, y: row.y + CARD_H / 2 - (ROW_H - 12) / 2 },
+          draggable: false,
+          selectable: false,
+          focusable: false,
+          zIndex: -1,
+          // Clicks and drags go through to the background (pan, close the person).
+          style: { pointerEvents: "none" },
+          data: {
+            label: generationLabel(ui, row.gen, displayName(family.byId.get(rootId)!) ?? ""),
+            width,
+            height: ROW_H - 12,
+            fill: `color-mix(in srgb, ${c.fill} 50%, transparent)`,
+            accent: c.accent,
+            labelWidth,
+          },
+        });
+      }
+    }
+    return [...bands, ...people, ...unions];
+  }, [layout, family, relations, kin, selected, path, parentsLit, rootId, d, ui, role]);
 
   const edges = useMemo<Edge[]>(() => {
-    const lit = new Set(path?.edges ?? []);
+    const lit = new Set([...(path?.edges ?? []), ...parentsLit.edges]);
+    const exUnion = new Set(layout.unions.filter((u) => u.ex).map((u) => u.id));
     return layout.edges.map((e) => {
       const on = lit.has(e.id);
+      const ex = e.kind === "partner" && exUnion.has(e.target);
+      // Lines to children in the colour of the child's generation; partners in a quiet tone.
+      const stroke =
+        e.kind === "child" ? kinColor(kin.get(e.target)?.gen ?? 0, "blood").border : ex ? "#b9a7ad" : "#a7b09c";
       return {
         id: e.id,
         source: e.source,
@@ -122,15 +189,17 @@ function Tree({ lang, people, rootId, startId, admin, role, counts, viewerName }
         selectable: false,
         focusable: false,
         zIndex: on ? 10 : 0,
+        data: { ex },
         style: {
-          stroke: on ? "var(--glow)" : "var(--line)",
+          stroke: on ? "var(--glow)" : stroke,
           strokeWidth: on ? 4 : 2,
-          opacity: selected && !on ? 0.35 : 1,
+          strokeDasharray: ex ? "6 5" : undefined,
+          opacity: selected && !on ? 0.3 : 1,
           transition: "opacity 300ms, stroke 300ms",
         },
       };
     });
-  }, [layout, path, selected]);
+  }, [layout, path, parentsLit, selected, kin]);
 
   // Show the selected person and the whole line to Danick.
   const focus = useCallback(
@@ -274,6 +343,9 @@ function Tree({ lang, people, rootId, startId, admin, role, counts, viewerName }
           <Controls showInteractive={false} position="bottom-left" />
         </ReactFlow>
         )}
+
+        {/* Full tree: what the colours and signs mean, just above the zoom buttons. */}
+        {view === "full" && <Legend ui={ui} rootName={rootName} className="absolute bottom-28 left-3 z-10" />}
 
         <Toolbar
           ui={ui}

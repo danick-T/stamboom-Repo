@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, notInArray, or } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { isRef, type Plan } from "./editing";
 import { withSides } from "./family";
@@ -51,6 +51,7 @@ export async function loadPeople(t: TreeRow): Promise<Person[]> {
     description: r.description ?? undefined,
     roles: r.roles.includes("godparent") ? ["godparent"] : undefined,
     uncertain: r.uncertain || undefined,
+    deceased: r.deceased || undefined,
     photo: photo.get(r.id),
   }));
   // A linked account brings its own picture (or none → initials); the owner's photo stays stored for after an unlink.
@@ -144,6 +145,7 @@ const draftColumns = (d: PersonDraft) => ({
   realName: d.realName ?? null,
   location: d.location ?? null,
   description: d.description ?? null,
+  deceased: d.deceased === true,
 });
 
 export async function createTree(ownerId: string, me: PersonDraft): Promise<TreeRow> {
@@ -191,6 +193,20 @@ export async function updatePerson(id: string, d: PersonDraft & { uncertain: boo
 export async function setPartnerStatus(a: string, b: string, status: "current" | "ex") {
   const [aId, bId] = [a, b].sort();
   await db.update(partnership).set({ status }).where(and(eq(partnership.aId, aId), eq(partnership.bId, bId)));
+}
+
+/**
+ * Replaces a person's parents (0, 1 or 2 ids, already checked). The online
+ * driver has no transactions, so the new links go in first and the old ones
+ * go after: a failure halfway never leaves the person without parents.
+ */
+export async function setParents(childId: string, parentIds: string[]) {
+  if (parentIds.length) {
+    await db.insert(parentLink).values(parentIds.map((parentId) => ({ parentId, childId }))).onConflictDoNothing();
+    await db.delete(parentLink).where(and(eq(parentLink.childId, childId), notInArray(parentLink.parentId, parentIds)));
+  } else {
+    await db.delete(parentLink).where(eq(parentLink.childId, childId));
+  }
 }
 
 export async function deletePerson(id: string) {

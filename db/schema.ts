@@ -121,6 +121,8 @@ export const person = pgTable(
     /** Extra roles, e.g. ["godparent"]. */
     roles: text("roles").array().notNull().default([]),
     uncertain: boolean("uncertain").notNull().default(false),
+    /** Has passed away (shown with a white dove). */
+    deceased: boolean("deceased").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

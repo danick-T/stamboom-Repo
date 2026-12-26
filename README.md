@@ -78,6 +78,7 @@ There are two different people called Tonton Roger, one on each side. There are 
 | Child of Lydie and William | Danick's brother or sister |
 | Child of William and another partner | Danick's brother or sister (never "half-brother" or "half-sister") |
 | Blandine | Danick's stepmom, dad's wife |
+| Child of a parent's partner, with someone else | Danick's stepbrother or stepsister ("frère/sœur par alliance") |
 | Parents of Lydie or William | Danick's grandparent |
 | Brother or sister of Lydie or William, or their partner | Danick's aunt or uncle |
 | Child of an aunt or uncle | Danick's cousin |
@@ -131,6 +132,13 @@ Without `DATABASE_URL`, a local database is used. Without `GMAIL_USER`/`GMAIL_AP
 The top bar has **Mon arbre** (`/`, your tree), **Membres de la famille** (`/family`: everyone in your tree, with a search and filters for mom's and dad's side; click someone to open them in the tree), **Amis** (`/friends`) and **Arbres partagés** (`/shared`: other people's trees you are in, and invitations to accept). The badges count friend requests and tree invitations. The name search in the bar only shows on a tree. Admins see **Gérer les comptes** and **Amis**.
 
 The tree has three views: **Arbre illustré** (a drawn tree, as in `docs/style7.png`; more than three aunts/uncles or brothers/sisters on one side go under "+N"), **Vue centrée** and **Arbre complet**. The site remembers the last one you used.
+
+All three views use the same data and the same signs:
+
+- **Colours** (`lib/kin.ts`): each generation has its own colour (grandparents amber, parents violet, your generation blue, children green, grandchildren rose). Inside a generation the shade shows the link: strong for blood family, teal for half brothers and sisters, light for the stepfamily, soft for partners and pale with a dashed border for exes. In **Arbre complet** the stripe on the left of a card shows the side (mom, dad, own family), faint bands name each generation, and a legend (bottom left) explains everything.
+- **♥** between a couple, a **broken heart** for exes. A **white dove** for someone who has passed away (tick "Cette personne est décédée" under **Modifier**).
+
+**Parents:** under **Modifier** → **Parents** you choose a person's real father and mother. Example: Kian is Gert's son with his ex → choose Gert and the ex, and every view shows them above Kian. When you add a child to someone with a partner, you always choose the other parent yourself. When you add a brother or sister, you choose whether they have the same two parents or only mom's or dad's side (and, optionally, their other parent).
 
 ### Add a name or a person
 

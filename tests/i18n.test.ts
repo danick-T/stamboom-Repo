@@ -3,7 +3,7 @@ import { dictionaries } from "@/lib/i18n";
 import type { RelationKey } from "@/lib/types";
 
 const keys: RelationKey[] = [
-  "self", "parent", "sibling", "stepparent", "grandparent", "auntUncle",
+  "self", "parent", "sibling", "stepsibling", "stepparent", "grandparent", "auntUncle",
   "cousin", "cousinPartner", "cousinChild", "godparent", "relative",
 ];
 

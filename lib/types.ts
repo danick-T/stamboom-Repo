@@ -23,6 +23,8 @@ export type Person = {
   roles?: "godparent"[];
   /** Place in the tree still to be confirmed. */
   uncertain?: boolean;
+  /** Has passed away (shown with a white dove). */
+  deceased?: boolean;
   /** A few lines about this person. */
   description?: string;
   /**
@@ -54,6 +56,7 @@ export type RelationKey =
   | "self"
   | "parent"
   | "sibling"
+  | "stepsibling"
   | "stepparent"
   | "grandparent"
   | "auntUncle"
@@ -88,6 +91,7 @@ export type PersonDraft = {
   realName?: string;
   location?: string;
   description?: string;
+  deceased?: boolean;
 };
 
 export type AddRequest = {
@@ -98,8 +102,10 @@ export type AddRequest = {
   side?: "mom" | "dad";
   /** The aunt/uncle (for a cousin) or the cousin (for a cousin's child). */
   viaId?: string;
-  /** For a child: the other parent, if known. */
+  /** For a child: the other parent, if known. For a half-sibling: their other parent, if known. */
   otherParentId?: string | null;
+  /** For a sibling: the one parent they share (a half-sibling). Default: both parents. */
+  shareParent?: string;
   /** For a partner. */
   partnerStatus?: "current" | "ex";
   person: PersonDraft;

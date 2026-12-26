@@ -1,0 +1,1 @@
+ALTER TABLE "person" ADD COLUMN "deceased" boolean DEFAULT false NOT NULL;

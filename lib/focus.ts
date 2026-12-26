@@ -17,6 +17,10 @@ export type FocusGroups = {
   siblingsLeft: string[];
   siblingsRight: string[];
   partners: string[];
+  /** For each of `partners`: are they an ex? */
+  partnerEx: boolean[];
+  /** The two parents are exes, or not a couple at all (a broken heart between them). */
+  parentsSplit: boolean;
   children: string[];
 };
 
@@ -67,7 +71,14 @@ export function focusGroups(f: Family, center: string): FocusGroups {
     auntsRight = all.filter((_, i) => i % 2 === 1);
   }
 
-  return { center, parents, grandparents, auntsLeft, auntsRight, siblingsLeft, siblingsRight, partners, children };
+  const partnerEx = partners.map((id) => person.partners.find((p) => p.id === id)?.status === "ex");
+  let parentsSplit = false;
+  if (parents.length === 2) {
+    const link = f.byId.get(parents[0])!.partners.find((p) => p.id === parents[1]);
+    parentsSplit = !link || link.status === "ex";
+  }
+
+  return { center, parents, grandparents, auntsLeft, auntsRight, siblingsLeft, siblingsRight, partners, partnerEx, parentsSplit, children };
 }
 
 // ── Positions ─────────────────────────────────────────────────────────────
@@ -81,13 +92,15 @@ const LABEL_H = 36;
 export type Placed = { id: string; role: FocusRole; x: number; y: number; size: number };
 export type AddSpot = { kind: "parent" | "child"; x: number; y: number; size: number };
 export type Line = { d: string; style: "solid" | "dotted" | "dashed" };
+/** A heart between two partners; `broken` for exes (or two parents who are not a couple). */
+export type HeartSpot = { x: number; y: number; size: number; broken: boolean };
 
 export type FocusLayout = {
   people: Placed[];
   add: AddSpot[];
   lines: Line[];
-  /** The "=" between the middle and the first partner. */
-  equals: { x: number; y: number } | null;
+  /** One heart in the gap before each partner, and one between the two parents. */
+  hearts: HeartSpot[];
   /** Where "parents not filled in" is written, when there are none. */
   noParents: { x: number; y: number } | null;
   box: { minX: number; maxX: number; minY: number; maxY: number };
@@ -97,6 +110,7 @@ export function focusLayout(g: FocusGroups, editable: boolean): FocusLayout {
   const people: Placed[] = [];
   const add: AddSpot[] = [];
   const lines: Line[] = [];
+  const hearts: HeartSpot[] = [];
   const put = (id: string, role: FocusRole, x: number, y: number) => {
     const p = { id, role, x, y, size: SIZE[role] };
     people.push(p);
@@ -111,6 +125,8 @@ export function focusLayout(g: FocusGroups, editable: boolean): FocusLayout {
   // Parents and their families.
   const parentX = g.parents.length === 2 ? [-50, 50] : [0];
   const parents = g.parents.map((id, i) => put(id, "parent", parentX[i], Y.parent));
+  // A small heart in the gap between the two parents, broken when they are not together.
+  if (parents.length === 2) hearts.push({ x: (parents[0].x + parents[1].x) / 2, y: Y.parent, size: 16, broken: g.parentsSplit });
   const leftEdge = parents.length ? parents[0].x : 0;
   const rightEdge = parents.length ? parents[parents.length - 1].x : 0;
   row(g.auntsLeft, "auntUncle", leftEdge - 98, -LABEL_W - 4, Y.parent);
@@ -161,7 +177,11 @@ export function focusLayout(g: FocusGroups, editable: boolean): FocusLayout {
 
   // Partners right next to the middle, then brothers and sisters.
   const partners = row(g.partners, "partner", 150, LABEL_W, Y.center);
-  const equals = partners.length ? { x: (r + partners[0].x - SIZE.partner / 2) / 2, y: 0 } : null;
+  // A heart in the gap just before each partner (broken for an ex).
+  partners.forEach((p, i) => {
+    const before = i === 0 ? r : partners[i - 1].x + SIZE.partner / 2;
+    hearts.push({ x: (before + p.x - SIZE.partner / 2) / 2, y: Y.center, size: i === 0 ? 20 : 18, broken: !!g.partnerEx[i] });
+  });
   const sibStart = 118;
   const left = row(g.siblingsLeft, "sibling", -sibStart, -LABEL_W, Y.center);
   const rightStart = partners.length ? partners[partners.length - 1].x + LABEL_W : sibStart;
@@ -192,5 +212,5 @@ export function focusLayout(g: FocusGroups, editable: boolean): FocusLayout {
     minY: Math.min(arcY, ...all.map((p) => p.y - p.size / 2)) - 24,
     maxY: Math.max(r + 70, ...all.map((p) => p.y + p.size / 2 + LABEL_H)) + 16,
   };
-  return { people, add, lines, equals, noParents, box };
+  return { people, add, lines, hearts, noParents, box };
 }

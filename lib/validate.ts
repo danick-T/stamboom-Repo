@@ -29,6 +29,7 @@ export function cleanDraft(input: unknown): PersonDraft | null {
     realName: text(o.realName, LIMITS.realName),
     location: text(o.location, LIMITS.location),
     description,
+    deceased: o.deceased === true || undefined,
   };
 }
 
@@ -43,6 +44,7 @@ export function cleanAddRequest(input: unknown): AddRequest | null {
     targetId: id(o.targetId),
     viaId: id(o.viaId),
     otherParentId: id(o.otherParentId) ?? null,
+    shareParent: id(o.shareParent),
     side: o.side === "mom" || o.side === "dad" ? o.side : undefined,
     partnerStatus: o.partnerStatus === "ex" ? "ex" : "current",
     person,

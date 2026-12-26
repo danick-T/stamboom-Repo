@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPlan, planAddRelative, type Plan } from "@/lib/editing";
+import { applyPlan, canBeParent, cleanParents, planAddRelative, type Plan } from "@/lib/editing";
 import { buildFamily, computeRelations, computeSides } from "@/lib/family";
 import type { AddRequest, Person } from "@/lib/types";
 import { people as danick, ROOT_ID } from "./fixtures/danick-family";
@@ -93,6 +93,58 @@ describe("adding relatives", () => {
     const after = applyPlan(f, plan);
     expect(computeRelations(after).get(plan.main)![0].key).toBe("cousin");
     expect(computeSides(after).get(plan.main)).toBe("mom");
+  });
+});
+
+/** Me with mom Marie and dad Gert; Gert also has an ex, Lisa; I have a son, Kian. */
+const household: Person[] = [
+  { ...me, parents: ["marie", "gert"] },
+  { id: "marie", name: "Marie", gender: "f", side: "mom", parents: [], partners: [{ id: "gert", status: "current" }] },
+  { id: "gert", name: "Gert", gender: "m", side: "dad", parents: [], partners: [{ id: "lisa", status: "ex" }] },
+  { id: "lisa", name: "Lisa", gender: "f", side: "dad", parents: [], partners: [] },
+  { id: "kian", name: "Kian", gender: "m", side: "self", parents: ["me"], partners: [] },
+];
+
+describe("choosing parents", () => {
+  const f = buildFamily(household, "me");
+
+  it("nobody is their own parent, nor the parent of an ancestor", () => {
+    expect(canBeParent(f, "me", "me")).toBe(false);
+    expect(canBeParent(f, "me", "kian")).toBe(false); // my son can't be my parent
+    expect(canBeParent(f, "gert", "kian")).toBe(false); // nor my dad's
+    expect(canBeParent(f, "me", "nobody")).toBe(false);
+    expect(canBeParent(f, "me", "lisa")).toBe(true);
+    expect(canBeParent(f, "kian", "gert")).toBe(true);
+  });
+
+  it("cleans a list of parents", () => {
+    expect(cleanParents(f, "kian", ["gert", "lisa", "gert"])).toEqual(["gert", "lisa"]);
+    expect(cleanParents(f, "kian", [])).toEqual([]);
+    expect(cleanParents(f, "kian", ["gert", "lisa", "marie"])).toBeNull();
+    expect(cleanParents(f, "me", ["kian"])).toBeNull();
+    expect(cleanParents(f, "me", ["me", "lisa"])).toBeNull();
+  });
+});
+
+describe("half-brothers and half-sisters", () => {
+  const f = buildFamily(household, "me");
+
+  it("shares only the chosen parent", () => {
+    const half = add(household, { kind: "sibling", shareParent: "gert", person: draft("Kian", "m") });
+    expect(half.after.byId.get(half.plan.main)!.parents).toEqual(["gert"]);
+    expect(half.rel[0].key).toBe("sibling");
+  });
+
+  it("gets their own other parent when given", () => {
+    const half = add(household, { kind: "sibling", shareParent: "gert", otherParentId: "lisa", person: draft("Kian", "m") });
+    expect(half.after.byId.get(half.plan.main)!.parents.sort()).toEqual(["gert", "lisa"]);
+    expect(half.plan.create).toHaveLength(1);
+  });
+
+  it("refuses a parent who is not shared, or an odd other parent", () => {
+    expect(planAddRelative(f, { kind: "sibling", shareParent: "lisa", person: draft("X") })).toEqual({ error: "notFound" });
+    expect(planAddRelative(f, { kind: "sibling", shareParent: "gert", otherParentId: "marie", person: draft("X") })).toEqual({ error: "notFound" });
+    expect(planAddRelative(f, { kind: "sibling", shareParent: "gert", otherParentId: "nobody", person: draft("X") })).toEqual({ error: "notFound" });
   });
 });
 

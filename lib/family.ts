@@ -56,6 +56,12 @@ export function computeRelations(f: Family): Map<string, Relation[]> {
       if (link.status === "current") set(link.id, { key: "stepparent" });
     }
   }
+  // Children of a parent's partner (now or before) who share no parent with the root.
+  for (const parent of parents) {
+    for (const partner of partnersOf(f, parent)) {
+      for (const c of childrenOf(f, partner)) set(c, { key: "stepsibling" });
+    }
+  }
 
   const auntsUncles = new Set<string>();
   for (const gp of grandparents) {
