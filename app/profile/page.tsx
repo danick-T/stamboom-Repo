@@ -1,14 +1,13 @@
 import { eq } from "drizzle-orm";
-import Link from "next/link";
 import { db, schema } from "@/db";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { ProfileForm } from "@/components/auth/ProfileForm";
-import { barLink, TopBar } from "@/components/brand/TopBar";
-import { LangSwitch } from "@/components/LangSwitch";
+import { AppHeader } from "@/components/nav/AppHeader";
 import { AboutForm } from "@/components/profile/AboutForm";
-import { canOwnTree } from "@/lib/access";
+import { isAdmin } from "@/lib/access";
 import { dictionaries } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
+import { navCounts } from "@/lib/nav";
 import { splitName } from "@/lib/profile";
 import { requireAccount } from "@/lib/session";
 import { safeNext } from "@/lib/validate";
@@ -37,7 +36,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
   }
 
   // The session does not carry the "about me" fields: read them here (only the picture's date, not the picture).
-  const [[about], [photo]] = await Promise.all([
+  const [[about], [photo], counts] = await Promise.all([
     db
       .select({ birthDate: schema.user.birthDate, school: schema.user.school, city: schema.user.city, bio: schema.user.bio })
       .from(schema.user)
@@ -48,6 +47,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
       .from(schema.profilePhoto)
       .where(eq(schema.profilePhoto.userId, me.id))
       .limit(1),
+    navCounts(me.id),
   ]);
   const range = dateRange();
   const card = "relative rounded-2xl border border-line bg-card p-5 shadow-[0_18px_40px_-28px_rgba(15,69,55,0.45)] sm:p-6";
@@ -55,12 +55,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
 
   return (
     <>
-      <TopBar>
-        <LangSwitch lang={lang} label={d.ui.language} />
-        <Link href={canOwnTree(me) ? "/" : "/admin"} className={barLink}>
-          ← {canOwnTree(me) ? d.ui.myTree : d.ui.admin}
-        </Link>
-      </TopBar>
+      <AppHeader lang={lang} active={null} counts={counts} admin={isAdmin(me)} viewerName={me.name} />
       <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-8">
         <section className={card}>
           {accent}

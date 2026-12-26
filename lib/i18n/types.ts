@@ -235,6 +235,21 @@ export type Dictionary = {
     aboutShort: string;
     addRelativeTitle: string;
     residence: string;
+    mainNav: string;
+    navFamily: string;
+    navShared: string;
+    viewIllustrated: string;
+    more: string;
+    moreHidden: (n: number) => string;
+    /** Son / daughter / child, by gender m, f, x. */
+    childWord: [string, string, string];
+    familyTitle: string;
+    familyIntro: string;
+    familyEmpty: string;
+    familySearch: string;
+    sharedTitle: string;
+    sharedIntro: string;
+    sharedEmpty: string;
     skipTree: string;
     skipTreeHint: string;
     createTree: string;

@@ -86,3 +86,27 @@ body {
   .focus-enter, .lines-enter { animation: none; }
   .focus-move { transition: none !important; }
 }
+
+/* Illustrated tree (docs/style7.png): the drawing fades in, a few leaves sway, the "+N" list pops up. */
+@keyframes illu-in {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.illu-enter { animation: illu-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes illu-sway {
+  from { rotate: -7deg; }
+  to { rotate: 7deg; }
+}
+.illu-leaf {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: illu-sway 3.6s ease-in-out infinite alternate;
+}
+@keyframes illu-pop {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+.illu-pop { animation: illu-pop 160ms ease-out both; transform-origin: top center; }
+@media (prefers-reduced-motion: reduce) {
+  .illu-enter, .illu-leaf, .illu-pop { animation: none; }
+}

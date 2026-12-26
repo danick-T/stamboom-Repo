@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
+import { SearchIcon } from "@/components/nav/icons";
 import { answerFriendRequest, removeFriendship, searchUsers, sendFriendRequest, type FoundUser } from "@/app/actions/friends";
 import { dictionaries } from "@/lib/i18n";
 import { SEARCH_MIN } from "@/lib/profile";
@@ -37,18 +38,21 @@ export function FriendSearch({ lang }: { lang: Lang }) {
     <section className="mb-8 rounded-2xl border border-line bg-card p-4">
       <label className="block">
         <span className="mb-1.5 block text-sm font-medium">{ui.searchUserLabel}</span>
-        <input
-          type="search"
-          value={query}
-          placeholder={ui.searchUserPlaceholder}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={100}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-describedby="friend-search-status"
-          className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-base outline-none focus:border-glow focus:ring-2 focus:ring-glow/30"
-        />
+        <span className="relative block">
+          <SearchIcon size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+          <input
+            type="search"
+            value={query}
+            placeholder={ui.searchUserPlaceholder}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={100}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-describedby="friend-search-status"
+            className="w-full rounded-full border border-line bg-paper py-2.5 pl-10 pr-4 text-base outline-none placeholder:text-muted focus:border-glow focus:bg-card focus:ring-2 focus:ring-glow/30"
+          />
+        </span>
       </label>
 
       <p id="friend-search-status" aria-live="polite" className="mt-2 text-sm text-muted">
