@@ -1,3 +1,4 @@
+import { barLink, TopBar } from "@/components/brand/TopBar";
 import { and, eq, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import Link from "next/link";
@@ -43,16 +44,15 @@ export default async function FriendsPage() {
   const title = "mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted";
 
   return (
+    <>
+    <TopBar>
+      <LangSwitch lang={lang} label={ui.language} tone="dark" />
+      <Link href={canOwnTree(me) ? "/" : "/admin"} className={barLink}>
+        ← {canOwnTree(me) ? ui.myTree : ui.admin}
+      </Link>
+    </TopBar>
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
-      <div className="mb-2 flex items-center justify-between gap-4">
-        <h1 className="font-display text-3xl">{ui.friends}</h1>
-        <div className="flex items-center gap-3">
-          <LangSwitch lang={lang} label={ui.language} />
-          <Link href={canOwnTree(me) ? "/" : "/admin"} className="text-sm text-muted underline-offset-2 hover:underline">
-            ← {canOwnTree(me) ? ui.myTree : ui.admin}
-          </Link>
-        </div>
-      </div>
+      <h1 className="mb-2 font-display text-3xl text-forest">{ui.friends}</h1>
       <p className="mb-6 text-sm text-muted">{ui.friendsIntro}</p>
 
       <FriendSearch lang={lang} />
@@ -115,5 +115,6 @@ export default async function FriendsPage() {
         </section>
       )}
     </main>
+    </>
   );
 }

@@ -28,7 +28,8 @@ const GOOGLE_LOGIN_OPEN = false;
 export type GoogleMode = "open" | "soon" | "off";
 export const googleMode: GoogleMode = !("google" in google) ? "off" : GOOGLE_LOGIN_OPEN ? "open" : "soon";
 
-export const auth = betterAuth({
+const createAuth = () =>
+  betterAuth({
   baseURL: siteUrl(),
   trustedOrigins: trustedOrigins(),
   database: drizzleAdapter(db, { provider: "pg", schema }),
@@ -108,6 +109,21 @@ export const auth = betterAuth({
     }),
     nextCookies(),
   ],
+  });
+
+type Auth = ReturnType<typeof createAuth>;
+let instance: Auth | undefined;
+const real = () => (instance ??= createAuth());
+
+/**
+ * Better Auth starts on first use, not when this file is imported. The build
+ * ("Collecting page data") imports it too, and without BETTER_AUTH_SECRET in the
+ * build environment that logged "You are using the default secret" for nothing.
+ * At runtime a missing secret still stops sign-in with that same clear error.
+ */
+export const auth: Auth = new Proxy({} as Auth, {
+  get: (_target, prop) => Reflect.get(real(), prop),
+  has: (_target, prop) => prop in real(),
 });
 
 export type AuthUser = typeof auth.$Infer.Session.user;

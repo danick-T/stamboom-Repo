@@ -5,7 +5,8 @@ import { useTransition } from "react";
 import { LANG_COOKIE, LANG_NAMES } from "@/lib/i18n";
 import { LANGS, type Lang } from "@/lib/types";
 
-export function LangSwitch({ lang, label }: { lang: Lang; label: string }) {
+/** tone "dark": on the green bars and backgrounds. */
+export function LangSwitch({ lang, label, tone = "light" }: { lang: Lang; label: string; tone?: "light" | "dark" }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
@@ -19,7 +20,7 @@ export function LangSwitch({ lang, label }: { lang: Lang; label: string }) {
           document.cookie = `${LANG_COOKIE}=${e.target.value}; path=/; max-age=31536000; samesite=lax`;
           start(() => router.refresh());
         }}
-        className="rounded-lg border border-line bg-card px-2 py-1.5 text-sm text-ink focus:outline-2 focus:outline-glow"
+        className={`rounded-lg border px-2 py-1.5 text-sm focus:outline-2 focus:outline-glow ${tone === "dark" ? "border-white/15 bg-white/10 text-cream [&>option]:text-ink" : "border-line bg-card text-ink"}`}
       >
         {LANGS.map((l) => (
           <option key={l} value={l}>

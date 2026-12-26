@@ -5,6 +5,7 @@ import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow, type 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LogoutButton } from "@/components/auth/forms";
+import { Wordmark } from "@/components/brand/Logo";
 import { LangSwitch } from "@/components/LangSwitch";
 import { buildFamily, computeRelations, displayName, findPath, personPath } from "@/lib/family";
 import { dictionaries, shortLabel } from "@/lib/i18n";
@@ -192,30 +193,34 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-paper/95 px-3 py-2 backdrop-blur sm:px-5">
-        <div className="mr-auto min-w-0">
-          <p className="truncate font-display text-xl leading-tight sm:text-2xl">{ui.appName}</p>
-          <p className="truncate text-xs text-muted">
-            {ui.treeOf(rootName)}
-            {!editable && <span className="ml-2 rounded-full bg-line/60 px-2 py-0.5 text-[11px] text-ink">{ui.readOnly}</span>}
-          </p>
-        </div>
+      <header className="z-20 flex flex-wrap items-center gap-x-4 gap-y-2 bg-forest px-3 py-2.5 text-cream shadow-[0_6px_20px_-12px_rgba(15,69,55,0.8)] sm:px-5">
+        <Link href="/" className="mr-auto min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-peach">
+          <Wordmark
+            size={38}
+            sub={
+              <>
+                {ui.treeOf(rootName)}
+                {!editable && <span className="ml-2 rounded-full bg-leaf-light px-2 py-0.5 text-[11px] font-semibold text-forest">{ui.readOnly}</span>}
+              </>
+            }
+          />
+        </Link>
         <div className="order-last flex w-full flex-wrap items-center gap-2 md:order-none md:w-auto">
           <SearchBox lang={lang} people={family.people} onPick={select} />
           {editable && (
-            <button type="button" onClick={() => setAdding({})} className="rounded-xl bg-ink px-3 py-2 text-sm font-semibold text-paper hover:bg-ink/90">
+            <button type="button" onClick={() => setAdding({})} className="rounded-xl bg-peach px-3 py-2 text-sm font-semibold text-forest shadow-sm hover:brightness-105">
               + {ui.addMember}
             </button>
           )}
           {view === "full" && (
-          <div role="group" className="flex overflow-hidden rounded-xl border border-line bg-card text-sm">
+          <div role="group" className="flex overflow-hidden rounded-xl border border-white/15 bg-white/5 text-sm">
             {filters.map(([value, label]) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={filter === value}
                 onClick={() => setFilter(value)}
-                className={`px-3 py-2 transition ${filter === value ? "bg-ink text-paper" : "hover:bg-paper"}`}
+                className={`px-3 py-2 transition ${filter === value ? "bg-leaf-light font-semibold text-forest" : "text-cream/85 hover:bg-white/10"}`}
               >
                 {label}
               </button>
@@ -224,27 +229,27 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
           )}
         </div>
         <div className="flex items-center gap-3">
-          <LangSwitch lang={lang} label={ui.language} />
+          <LangSwitch lang={lang} label={ui.language} tone="dark" />
           {!editable && !admin && (
-            <Link href="/" className="text-sm text-muted underline-offset-2 hover:underline">
+            <Link href="/" className="text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline">
               {ui.myTree}
             </Link>
           )}
-          <Link href="/friends" className="relative text-sm text-muted underline-offset-2 hover:underline">
+          <Link href="/friends" className="relative text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline">
             {ui.friends}
             {requests > 0 && (
-              <span className="ml-1 rounded-full bg-mom px-1.5 py-0.5 text-[11px] font-semibold text-white">{requests}</span>
+              <span className="ml-1 rounded-full bg-peach px-1.5 py-0.5 text-[11px] font-semibold text-forest">{requests}</span>
             )}
           </Link>
           {admin && (
-            <Link href="/admin" className="text-sm text-muted underline-offset-2 hover:underline">
+            <Link href="/admin" className="text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline">
               {ui.admin}
             </Link>
           )}
-          <Link href="/profile" className="text-sm text-muted underline-offset-2 hover:underline">
+          <Link href="/profile" className="text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline">
             {ui.profileLink}
           </Link>
-          <LogoutButton label={ui.logout} className="text-sm text-muted underline-offset-2 hover:underline" />
+          <LogoutButton label={ui.logout} className="text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline" />
         </div>
       </header>
 
@@ -394,7 +399,7 @@ function Toolbar({ ui, view, onView, path, onPick, backLabel, onBack }: ToolbarP
             type="button"
             aria-pressed={view === v}
             onClick={() => onView(v)}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold transition ${view === v ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold transition ${view === v ? "bg-forest text-cream" : "text-muted hover:text-forest"}`}
           >
             {icon}
             {label}
@@ -413,7 +418,7 @@ function Toolbar({ ui, view, onView, path, onPick, backLabel, onBack }: ToolbarP
                   type="button"
                   onClick={() => onPick(p.id)}
                   aria-current={last ? "page" : undefined}
-                  className={last ? "border-b-2 border-glow font-semibold text-ink" : "text-muted hover:text-ink"}
+                  className={last ? "border-b-2 border-peach font-semibold text-forest" : "text-muted hover:text-forest"}
                 >
                   {p.name}
                 </button>
@@ -425,7 +430,7 @@ function Toolbar({ ui, view, onView, path, onPick, backLabel, onBack }: ToolbarP
       <button
         type="button"
         onClick={onBack}
-        className="pointer-events-auto ml-auto flex items-center gap-1.5 rounded-full border border-self/50 bg-self-soft px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm hover:brightness-[0.98]"
+        className="pointer-events-auto ml-auto flex items-center gap-1.5 rounded-full border border-peach/60 bg-peach-soft px-3.5 py-1.5 text-sm font-semibold text-forest shadow-sm hover:brightness-[0.98]"
       >
         <HomeIcon />
         {backLabel}

@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import type { Dictionary } from "./types";
 
 export const en: Dictionary = {
@@ -27,7 +28,6 @@ export const en: Dictionary = {
   sentence: (name, phrases, root) => `${name} is ${root}'s ${join(phrases, "and")}.`,
   selfSentence: (root) => `${root}, at the center of the tree.`,
   ui: {
-    appName: "Our family",
     tagline: "Your family tree, to share with family",
     unknownName: "Name unknown",
     unknownHint: "Name not known yet",
@@ -215,7 +215,7 @@ export const en: Dictionary = {
     resetBody: "You asked to change your password. Click the button. If this wasn't you, ignore this email.",
     resetButton: "Choose a new password",
     friendSubject: "New friend request",
-    friendBody: (who) => `${who} wants to be your friend on Our family. You will be able to see each other's trees.`,
+    friendBody: (who) => `${who} wants to be your friend on ${APP_NAME}. You will be able to see each other's trees.`,
     friendButton: "See the request",
   },
 };

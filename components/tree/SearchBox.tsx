@@ -32,7 +32,7 @@ export function SearchBox({ lang, people, onPick }: { lang: Lang; people: Person
   };
 
   return (
-    <div className="relative min-w-0 flex-1 md:w-64 md:flex-none">
+    <div className="relative min-w-0 flex-1 text-ink md:w-64 md:flex-none">
       <input
         type="search"
         value={q}
@@ -54,7 +54,7 @@ export function SearchBox({ lang, people, onPick }: { lang: Lang; people: Person
           if (e.key === "Enter" && results[active]) pick(results[active].id);
           if (e.key === "Escape") setOpen(false);
         }}
-        className="w-full rounded-xl border border-line bg-card px-3 py-2 text-base outline-none focus:border-glow focus:ring-2 focus:ring-glow/30 md:text-sm"
+        className="w-full rounded-xl border border-line bg-card px-3 py-2 text-base outline-none placeholder:text-muted focus:border-glow focus:ring-2 focus:ring-glow/30 md:text-sm"
       />
       {open && q.trim() && (
         <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-line bg-card shadow-lg">

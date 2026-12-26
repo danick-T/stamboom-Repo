@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import type { Dictionary } from "./types";
 
 const viaCousin = (g: string) => (g === "f" ? "van een nicht" : g === "m" ? "van een neef" : "van een neef of nicht");
@@ -27,7 +28,6 @@ export const nl: Dictionary = {
   sentence: (name, phrases, root) => `${name} is ${join(phrases, "en")} van ${root}.`,
   selfSentence: (root) => `${root}, het middelpunt van de stamboom.`,
   ui: {
-    appName: "Onze familie",
     tagline: "Je stamboom, om te delen met familie",
     unknownName: "Naam onbekend",
     unknownHint: "Naam nog niet bekend",
@@ -215,7 +215,7 @@ export const nl: Dictionary = {
     resetBody: "Je hebt gevraagd om je wachtwoord te wijzigen. Klik op de knop. Was jij dit niet? Negeer dan deze e-mail.",
     resetButton: "Nieuw wachtwoord kiezen",
     friendSubject: "Nieuw vriendschapsverzoek",
-    friendBody: (who) => `${who} wil vrienden worden op Onze familie. Dan kunnen jullie elkaars stamboom bekijken.`,
+    friendBody: (who) => `${who} wil vrienden worden op ${APP_NAME}. Dan kunnen jullie elkaars stamboom bekijken.`,
     friendButton: "Verzoek bekijken",
   },
 };

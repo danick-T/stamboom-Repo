@@ -18,7 +18,7 @@ export function Modal({ title, onClose, closeLabel, children }: { title: string;
     };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-forest/45 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={box}
         role="dialog"
@@ -63,7 +63,7 @@ export function Choice<T extends string>({
             aria-pressed={value === v}
             onClick={() => onChange(v)}
             className={`rounded-full border px-3 py-1.5 text-sm transition ${
-              value === v ? "border-ink bg-ink text-paper" : "border-line bg-white hover:bg-paper"
+              value === v ? "border-forest bg-forest text-cream" : "border-line bg-white hover:bg-paper"
             }`}
           >
             {text}

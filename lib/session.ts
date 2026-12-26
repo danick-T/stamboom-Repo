@@ -6,7 +6,10 @@ import { auth } from "./auth";
 
 /** The signed-in user, read fresh from the database (or null). */
 export async function getUser() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  // headers() first: it marks the page as dynamic before Better Auth is started,
+  // so the build never starts it while trying to pre-render a page.
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
   return session?.user ?? null;
 }
 

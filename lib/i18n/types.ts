@@ -19,7 +19,6 @@ export type Dictionary = {
   sentence: (name: string, phrases: string[], root: string) => string;
   selfSentence: (root: string) => string;
   ui: {
-    appName: string;
     tagline: string;
     unknownName: string;
     unknownHint: string;

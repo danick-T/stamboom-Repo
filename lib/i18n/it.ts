@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import type { Dictionary } from "./types";
 
 const viaCousin = (g: string) => (g === "f" ? "di una cugina" : g === "m" ? "di un cugino" : "di un cugino o una cugina");
@@ -30,7 +31,6 @@ export const it: Dictionary = {
   sentence: (name, phrases, root) => `${name} è ${join(phrases, "e")} di ${root}.`,
   selfSentence: (root) => `${root}, al centro dell'albero.`,
   ui: {
-    appName: "La nostra famiglia",
     tagline: "Il tuo albero genealogico, da condividere in famiglia",
     unknownName: "Nome sconosciuto",
     unknownHint: "Nome non ancora noto",
@@ -218,7 +218,7 @@ export const it: Dictionary = {
     resetBody: "Hai chiesto di cambiare la password. Clicca sul pulsante. Se non sei stato tu, ignora questa e-mail.",
     resetButton: "Scegli una nuova password",
     friendSubject: "Nuova richiesta di amicizia",
-    friendBody: (who) => `${who} vuole essere tuo amico su La nostra famiglia. Potrete vedere i vostri alberi.`,
+    friendBody: (who) => `${who} vuole essere tuo amico su ${APP_NAME}. Potrete vedere i vostri alberi.`,
     friendButton: "Vedi la richiesta",
   },
 };

@@ -2,6 +2,8 @@
 
 This file describes the family and the website built from it (Next.js, in this repository). How to run it is at the end.
 
+The app is called **FamilyBuiler**. Its official logo is `app/apple-icon.png` (the same drawing as `app/icon.svg` and `components/brand/Logo.tsx`). The name is set in one place, `lib/brand.ts`; the logo colours (forest green, leaf greens, peach) are the theme colours in `app/globals.css`.
+
 Danick has confirmed how everyone is connected. Names we don't know yet are listed near the end.
 
 ## What we are making

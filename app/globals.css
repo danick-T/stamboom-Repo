@@ -1,21 +1,40 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #f6f0e6;
-  --card: #fffcf7;
-  --ink: #2b2118;
-  --muted: #7a6a5b;
-  --line: #d9cbb7;
+  /* Logo colours (app/apple-icon.png) */
+  --forest: #0f4537;
+  --forest-2: #1a5c4a;
+  --leaf: #7cc46a;
+  --leaf-light: #b7e08c;
+  --leaf-soft: #e6f3d6;
+  --peach: #d9a066;
+  --peach-soft: #f8e7d3;
+  --cream: #fbf8ef;
+
+  --paper: #f4f2e7;
+  --card: #fffdf7;
+  --ink: #16302a;
+  --muted: #5d6e64;
+  --line: #d3d9c2;
+  /* Family sides: mom terracotta, dad leaf green, "me" peach like the person in the logo */
   --mom: #b4532a;
   --mom-soft: #f6e1d5;
-  --dad: #2c6e68;
-  --dad-soft: #d8ebe7;
-  --self: #b8860b;
-  --self-soft: #f6ebc8;
-  --glow: #e0a526;
+  --dad: #3b7f3a;
+  --dad-soft: #e2f1d4;
+  --self: #c07a35;
+  --self-soft: #f8e7d3;
+  --glow: #d9a066;
 }
 
 @theme inline {
+  --color-forest: var(--forest);
+  --color-forest-2: var(--forest-2);
+  --color-leaf: var(--leaf);
+  --color-leaf-light: var(--leaf-light);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-peach: var(--peach);
+  --color-peach-soft: var(--peach-soft);
+  --color-cream: var(--cream);
   --color-paper: var(--paper);
   --color-card: var(--card);
   --color-ink: var(--ink);
