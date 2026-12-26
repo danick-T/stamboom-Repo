@@ -66,3 +66,14 @@ export function cleanPhoto(dataUrl: unknown): { mime: string; data: string } | n
   const ok = (mime === "image/jpeg" && isJpeg) || (mime === "image/png" && isPng) || (mime === "image/webp" && isWebp);
   return ok ? { mime, data } : null;
 }
+
+/**
+ * A "return to" address after logging in, from a ?next= parameter: only a path
+ * on this site (no other domains, no "//evil.com", no "/\\evil.com"), else null.
+ */
+export function safeNext(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 300) return null;
+  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return null;
+  if (/[\u0000-\u001f\s]/.test(value)) return null;
+  return value;
+}

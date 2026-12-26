@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPersonName, cleanUsername, searchPrefix, splitName, usernameProblem } from "@/lib/profile";
+import { ageFrom, cleanPersonName, cleanUsername, searchPrefix, splitName, usernameProblem } from "@/lib/profile";
 
 describe("usernames", () => {
   it("normalizes and checks the rules", () => {
@@ -41,5 +41,21 @@ describe("search", () => {
     expect(searchPrefix(" Dan ")).toBe("dan");
     expect(searchPrefix("@dan_t")).toBe("dan\\_t");
     expect(searchPrefix("50%")).toBe("50\\%");
+  });
+});
+
+describe("age", () => {
+  const today = new Date(Date.UTC(2026, 11, 26));
+  it("counts whole years", () => {
+    expect(ageFrom("2000-12-26", today)).toBe(26);
+    expect(ageFrom("2000-12-27", today)).toBe(25);
+    expect(ageFrom("2026-12-26", today)).toBe(0);
+  });
+  it("refuses impossible dates", () => {
+    expect(ageFrom("2001-02-30", today)).toBeNull();
+    expect(ageFrom("2030-01-01", today)).toBeNull();
+    expect(ageFrom("1800-01-01", today)).toBeNull();
+    expect(ageFrom("26/12/2000", today)).toBeNull();
+    expect(ageFrom(null, today)).toBeNull();
   });
 });

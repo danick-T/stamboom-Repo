@@ -47,3 +47,18 @@ export function searchPrefix(value: unknown): string | null {
   if (v.length < SEARCH_MIN || v.length > 100) return null;
   return v.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
+
+// ── Optional "about me" ───────────────────────────────────────────────────
+
+export const ABOUT_MAX = { school: 80, city: 60, bio: 300 } as const;
+
+/** Whole years between a birth date ("YYYY-MM-DD") and today; null when unknown or not a real date. */
+export function ageFrom(birthDate: string | null | undefined, today: Date = new Date()): number | null {
+  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return null;
+  const [y, m, d] = birthDate.split("-").map(Number);
+  const born = new Date(Date.UTC(y, m - 1, d));
+  if (born.getUTCFullYear() !== y || born.getUTCMonth() !== m - 1 || born.getUTCDate() !== d) return null;
+  let age = today.getUTCFullYear() - y;
+  if (today.getUTCMonth() + 1 < m || (today.getUTCMonth() + 1 === m && today.getUTCDate() < d)) age--;
+  return age >= 0 && age <= 130 ? age : null;
+}

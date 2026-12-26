@@ -25,3 +25,17 @@ describe("checking input", () => {
     expect(cleanPhoto(`data:image/jpeg;base64,${big}`)).toBeNull();
   });
 });
+
+describe("safeNext", () => {
+  it("only allows paths on this site", async () => {
+    const { safeNext } = await import("@/lib/validate");
+    expect(safeNext("/join/abc_DEF-123")).toBe("/join/abc_DEF-123");
+    expect(safeNext("/friends?x=1")).toBe("/friends?x=1");
+    expect(safeNext("https://evil.com")).toBeNull();
+    expect(safeNext("//evil.com")).toBeNull();
+    expect(safeNext("/\\evil.com")).toBeNull();
+    expect(safeNext("/a b")).toBeNull();
+    expect(safeNext("javascript:alert(1)")).toBeNull();
+    expect(safeNext(undefined)).toBeNull();
+  });
+});

@@ -22,6 +22,13 @@
       "when": 1798238435527,
       "tag": "0002_usernames",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798297998727,
+      "tag": "0003_tree_members",
+      "breakpoints": true
     }
   ]
 }
