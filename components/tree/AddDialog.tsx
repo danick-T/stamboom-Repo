@@ -5,7 +5,7 @@ import { addRelative, setPhoto, type ActionResult } from "@/app/actions/tree";
 import { Notice } from "@/components/auth/AuthShell";
 import { Choice, Modal } from "@/components/ui/Modal";
 import { applyPlan, planAddRelative } from "@/lib/editing";
-import { computeRelations, displayName, type Family } from "@/lib/family";
+import { computeRelations, displayName, orderedParents, type Family } from "@/lib/family";
 import { dictionaries, relationSentence } from "@/lib/i18n";
 import type { Dictionary } from "@/lib/i18n/types";
 import type { AddKind, AddRequest, Gender, Lang, Relation } from "@/lib/types";
@@ -15,6 +15,8 @@ export type AddStart = { targetId?: string; kind?: AddKind; gender?: Gender };
 
 const ROOT_KINDS: AddKind[] = ["parent", "sibling", "partner", "child", "grandparent", "auntUncle", "cousin", "cousinChild"];
 const PERSON_KINDS: AddKind[] = ["parent", "partner", "child", "sibling"];
+/** "Not known or not in the tree" in the other-parent select (never a real id). */
+const UNKNOWN = "?";
 
 export function kindLabel(ui: Dictionary["ui"], k: AddKind) {
   return {
@@ -49,7 +51,11 @@ export function AddDialog({ lang, family, relations, start, onClose, onAdded }: 
   const [kind, setKind] = useState<AddKind | undefined>(start.kind);
   const [side, setSide] = useState<"mom" | "dad">();
   const [viaId, setViaId] = useState("");
-  const [otherParent, setOtherParent] = useState<string | null>(null);
+  // A child's other parent: "" = not chosen yet, UNKNOWN = not known or not in the tree.
+  const [otherParent, setOtherParent] = useState("");
+  // A sibling: "both" parents in common, or the id of the one they share.
+  const [share, setShare] = useState("both");
+  const [halfOther, setHalfOther] = useState("");
   const [partnerStatus, setPartnerStatus] = useState<"current" | "ex">("current");
   const [form, setForm] = useState(emptyForm(start.gender));
   const [photo, setPhotoChange] = useState<PhotoChange>(null);
@@ -67,7 +73,24 @@ export function AddDialog({ lang, family, relations, start, onClose, onAdded }: 
   // Whose child: the person themself, or the chosen aunt/uncle/cousin.
   const parentOfChild = kind === "child" ? (target?.id ?? root.id) : kind === "cousin" || kind === "cousinChild" ? viaId : "";
   const partnerOptions = parentOfChild ? (family.byId.get(parentOfChild)?.partners ?? []) : [];
-  const chosenOther = otherParent ?? partnerOptions.find((p) => p.status === "current")?.id ?? "";
+  // With partners the other parent is always asked: never guessed.
+  const needsOther = partnerOptions.length > 0;
+  const partnerLabel = (p: { id: string; status: "current" | "ex" }) => (p.status === "ex" ? `${name(p.id)} · ${ui.partnerEx}` : name(p.id));
+
+  // A brother or sister of the person (or of the root): both parents, or only one of them.
+  const siblingOf = target?.id ?? root.id;
+  const siblingParents = kind === "sibling" ? orderedParents(family, siblingOf) : [];
+  const shareParent = siblingParents.length === 2 && siblingParents.includes(share) ? share : undefined;
+  // Their own other parent: a partner of the shared parent, not the other parent of the person.
+  const halfOptions = shareParent
+    ? (family.byId.get(shareParent)?.partners ?? []).filter((p) => !siblingParents.includes(p.id) && p.id !== siblingOf)
+    : [];
+
+  const otherParentId = shareParent
+    ? halfOther || null
+    : needsOther && otherParent !== UNKNOWN
+      ? otherParent || null
+      : null;
 
   const request: AddRequest | null = kind
     ? {
@@ -76,7 +99,8 @@ export function AddDialog({ lang, family, relations, start, onClose, onAdded }: 
         targetId: target?.id ?? root.id,
         side,
         viaId: viaId || undefined,
-        otherParentId: chosenOther || null,
+        otherParentId,
+        shareParent,
         partnerStatus,
         person: draftFromForm(form),
       }
@@ -95,7 +119,7 @@ export function AddDialog({ lang, family, relations, start, onClose, onAdded }: 
   const needsSide = kind === "grandparent" || kind === "auntUncle";
   const needsVia = kind === "cousin" || kind === "cousinChild";
   const viaList = kind === "cousin" ? auntsUncles : cousins;
-  const ready = !!kind && formReady(form) && (!needsSide || !!side) && (!needsVia || !!viaId);
+  const ready = !!kind && formReady(form) && (!needsSide || !!side) && (!needsVia || !!viaId) && (!needsOther || !!otherParent);
 
   const submit = () =>
     startBusy(async () => {
@@ -119,7 +143,9 @@ export function AddDialog({ lang, family, relations, start, onClose, onAdded }: 
         onChange={(k) => {
           setKind(k);
           setViaId("");
-          setOtherParent(null);
+          setOtherParent("");
+          setShare("both");
+          setHalfOther("");
         }}
       />
 
@@ -135,7 +161,7 @@ export function AddDialog({ lang, family, relations, start, onClose, onAdded }: 
               value={viaId}
               onChange={(e) => {
                 setViaId(e.target.value);
-                setOtherParent(null);
+                setOtherParent("");
               }}
               className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base"
             >
@@ -151,16 +177,45 @@ export function AddDialog({ lang, family, relations, start, onClose, onAdded }: 
           <p className="mb-4 rounded-xl bg-paper px-3 py-2 text-sm text-muted">{kind === "cousin" ? ui.needAuntUncle : ui.needCousin}</p>
         ))}
 
-      {parentOfChild && partnerOptions.length > 0 && (
+      {needsOther && (
         <label className="mb-4 block">
           <span className="mb-1 block text-sm font-medium">{ui.otherParent}</span>
-          <select value={chosenOther} onChange={(e) => setOtherParent(e.target.value)} className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base">
+          <select value={otherParent} required onChange={(e) => setOtherParent(e.target.value)} className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base">
+            <option value="" disabled>
+              {ui.otherParentPick}
+            </option>
             {partnerOptions.map((p) => (
               <option key={p.id} value={p.id}>
-                {name(p.id)}
+                {partnerLabel(p)}
               </option>
             ))}
+            <option value={UNKNOWN}>{ui.otherParentUnknown}</option>
+          </select>
+        </label>
+      )}
+
+      {siblingParents.length === 2 && (
+        <Choice
+          label={ui.shareQuestion}
+          value={share}
+          options={[["both", ui.shareBoth], ...siblingParents.map((id): [string, string] => [id, ui.shareOnly(name(id))])]}
+          onChange={(v) => {
+            setShare(v);
+            setHalfOther("");
+          }}
+        />
+      )}
+
+      {shareParent && halfOptions.length > 0 && (
+        <label className="mb-4 block">
+          <span className="mb-1 block text-sm font-medium">{ui.otherParentHalf}</span>
+          <select value={halfOther} onChange={(e) => setHalfOther(e.target.value)} className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base">
             <option value="">{ui.otherParentUnknown}</option>
+            {halfOptions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {partnerLabel(p)}
+              </option>
+            ))}
           </select>
         </label>
       )}

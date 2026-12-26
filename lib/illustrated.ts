@@ -17,6 +17,8 @@ export type IlluAdd = { kind: "parent" | "child"; x: number; y: number; size: nu
 export type IlluBranch = { d: string; width: number; tone: BranchTone; outline?: string };
 export type IlluLeaf = { x: number; y: number; angle: number; size: number; tone: LeafTone; shade: number; sway: boolean };
 export type IlluBlob = { x: number; y: number; r: number; tone: "mom" | "dad" };
+/** A heart between two partners; `broken` for exes (or two parents who are not a couple). */
+export type IlluHeart = { x: number; y: number; size: number; broken: boolean };
 
 export type IllustratedLayout = {
   people: IlluPerson[];
@@ -25,7 +27,8 @@ export type IllustratedLayout = {
   branches: IlluBranch[];
   leaves: IlluLeaf[];
   canopy: IlluBlob[];
-  hearts: { x: number; y: number }[];
+  /** One heart on the branch before each partner, and one between the two parents. */
+  hearts: IlluHeart[];
   /** Where "parents not filled in" is written, when there are none. */
   noParents: { x: number; y: number } | null;
   box: { minX: number; maxX: number; minY: number; maxY: number };
@@ -92,7 +95,7 @@ export function illustratedLayout(g: FocusGroups, editable: boolean): Illustrate
   const add: IlluAdd[] = [];
   const branches: IlluBranch[] = [];
   const leaves: IlluLeaf[] = [];
-  const hearts: { x: number; y: number }[] = [];
+  const hearts: IlluHeart[] = [];
   let seed = 1;
 
   const put = (id: string, role: FocusRole, x: number, y: number, side: IlluSide) => {
@@ -231,6 +234,9 @@ export function illustratedLayout(g: FocusGroups, editable: boolean): Illustrate
     }
   });
 
+  // A heart between the two parents, broken when they are not together.
+  if (g.parents.length === 2) hearts.push({ x: 0, y: Y.parent + 6, size: 24, broken: g.parentsSplit });
+
   if (!g.parents.length) {
     if (editable) {
       const spot = { x: -PARENT_X, y: Y.parent };
@@ -269,7 +275,9 @@ export function illustratedLayout(g: FocusGroups, editable: boolean): Illustrate
   const zig = (k: number) => SIB_ZIG[k % 2];
   g.partners.forEach((id, k) => {
     const p = put(id, "partner", SIB_START + slotR * ROW_STEP, zig(slotR), "center");
-    if (k === 0) hearts.push({ x: r1((R + p.x - p.size / 2) / 2), y: r1(zig(0) / 2 + 9) });
+    // A heart on the branch just before each partner (broken for an ex).
+    const prev = k === 0 ? { x: R, y: 18, edge: 0 } : { x: rightPts[rightPts.length - 1].x, y: rightPts[rightPts.length - 1].y, edge: p.size / 2 };
+    hearts.push({ x: r1((prev.x + prev.edge + p.x - p.size / 2) / 2), y: r1((prev.y + p.y) / 2 + 4), size: k === 0 ? 26 : 22, broken: !!g.partnerEx[k] });
     rightPts.push({ x: p.x, y: p.y });
     ring(p.x, p.y, p.size, "self", 7);
     slotR++;

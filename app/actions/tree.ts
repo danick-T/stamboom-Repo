@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { canEditRole, canManageRole, canOwnTree, type TreeRole } from "@/lib/access";
-import { planAddRelative, type PlanError } from "@/lib/editing";
+import { cleanParents, planAddRelative, type PlanError } from "@/lib/editing";
 import { buildFamily } from "@/lib/family";
 import { roleInTree } from "@/lib/membership";
 import { requireUser } from "@/lib/session";
@@ -72,9 +72,28 @@ export async function updatePerson(personId: unknown, input: unknown): Promise<A
   const o = input as Record<string, unknown>;
   // You are always in your own tree with a name.
   if (p.id === p.rootPersonId && !draft.name) return invalid;
+  // You are not marked as passed away in your own tree.
+  if (p.id === p.rootPersonId) draft.deceased = undefined;
   await trees.updatePerson(p.id, { ...draft, uncertain: o.uncertain === true, godparent: o.godparent === true });
   refresh();
   return { ok: true, id: p.id };
+}
+
+/** Replaces someone's parents (0, 1 or 2 people of the same tree). */
+export async function setParents(personId: unknown, parentIds: unknown): Promise<ActionResult> {
+  const p = await personWithRights(personId);
+  if (!p || !Array.isArray(parentIds) || parentIds.length > 2) return invalid;
+  const ids = parentIds.map(cleanId);
+  if (ids.some((id) => !id)) return invalid;
+  const tree = await trees.getTreeByOwner(p.ownerId);
+  if (!tree || tree.id !== p.treeId) return invalid;
+  // Checked against the database: same tree, no one their own ancestor.
+  const family = buildFamily(await trees.loadPeople(tree), tree.rootPersonId);
+  const parents = cleanParents(family, p.id, ids as string[]);
+  if (!parents) return invalid;
+  await trees.setParents(p.id, parents);
+  refresh();
+  return { ok: true };
 }
 
 export async function setPartnerStatus(personId: unknown, partnerId: unknown, status: unknown): Promise<ActionResult> {

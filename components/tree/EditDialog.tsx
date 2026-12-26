@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { deletePerson, removePhoto, setPartnerStatus, setPhoto, updatePerson } from "@/app/actions/tree";
+import { deletePerson, removePhoto, setParents, setPartnerStatus, setPhoto, updatePerson } from "@/app/actions/tree";
 import { Notice } from "@/components/auth/AuthShell";
 import { Modal } from "@/components/ui/Modal";
-import { displayName, type Family } from "@/lib/family";
+import { canBeParent } from "@/lib/editing";
+import { displayName, orderedParents, type Family } from "@/lib/family";
 import { dictionaries } from "@/lib/i18n";
 import type { Lang, Person } from "@/lib/types";
 import { errorText } from "./AddDialog";
@@ -31,15 +32,68 @@ export function EditDialog({ lang, family, person, manage, onClose, onDeleted }:
   const [uncertain, setUncertain] = useState(!!person.uncertain);
   const [godparent, setGodparent] = useState(!!person.roles?.includes("godparent"));
   const [partners, setPartners] = useState(person.partners);
+  const parentsBefore = orderedParents(family, person.id);
+  const [parentA, setParentA] = useState(parentsBefore[0] ?? "");
+  const [parentB, setParentB] = useState(parentsBefore[1] ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, startBusy] = useTransition();
+
+  const label = (p: Person) => displayName(p) ?? ui.unknownName;
+  // Who can be a parent: not the person, nor anyone below them.
+  const candidates = family.people
+    .filter((p) => canBeParent(family, person.id, p.id))
+    .sort((a, b) => label(a).localeCompare(label(b), lang));
+  const chosenParents = [parentA, parentB].filter(Boolean);
+  const parentsChanged = chosenParents.length !== parentsBefore.length || chosenParents.some((id) => !parentsBefore.includes(id));
+
+  /** One parent select; the partners and exes of the other chosen parent come first. */
+  const parentSelect = (text: string, value: string, onPick: (v: string) => void, other: string) => {
+    const otherPerson = other ? family.byId.get(other) : undefined;
+    const links = otherPerson?.partners ?? [];
+    const near = links.flatMap((l) => {
+      const p = candidates.find((c) => c.id === l.id);
+      return p ? [{ p, ex: l.status === "ex" }] : [];
+    });
+    const rest = candidates.filter((c) => c.id !== other && !near.some((n) => n.p.id === c.id));
+    const restOptions = rest.map((p) => (
+      <option key={p.id} value={p.id}>
+        {label(p)}
+      </option>
+    ));
+    return (
+      <label className="block">
+        <span className="mb-1 block text-sm font-medium">{text}</span>
+        <select value={value} onChange={(e) => onPick(e.target.value)} className="w-full rounded-xl border border-line bg-white px-3 py-2 text-base">
+          <option value="">{ui.parentNone}</option>
+          {otherPerson && near.length > 0 ? (
+            <>
+              <optgroup label={ui.parentPartnersOf(label(otherPerson))}>
+                {near.map(({ p, ex }) => (
+                  <option key={p.id} value={p.id}>
+                    {ex ? `${label(p)} · ${ui.partnerEx}` : label(p)}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={ui.parentEveryone}>{restOptions}</optgroup>
+            </>
+          ) : (
+            restOptions
+          )}
+        </select>
+      </label>
+    );
+  };
 
   const save = () =>
     startBusy(async () => {
       setError(null);
       const r = await updatePerson(person.id, { ...draftFromForm(form), uncertain, godparent });
       if (!r.ok) return setError(errorText(ui, r));
+      if (parentsChanged) {
+        const pr = await setParents(person.id, chosenParents);
+        if (!pr.ok) return setError(ui.parentsInvalid);
+      }
       for (const p of partners) {
         const before = person.partners.find((x) => x.id === p.id);
         if (before && before.status !== p.status) await setPartnerStatus(person.id, p.id, p.status);
@@ -61,7 +115,7 @@ export function EditDialog({ lang, family, person, manage, onClose, onDeleted }:
 
   return (
     <Modal title={`${ui.edit} · ${name}`} onClose={onClose} closeLabel={ui.close}>
-      <PersonFields d={d} form={form} onChange={setForm} canBeUnknown={!isRoot} />
+      <PersonFields d={d} form={form} onChange={setForm} canBeUnknown={!isRoot} canBeDeceased={!isRoot} />
       {/* A linked account shows its own picture; a photo chosen here is kept for after an unlink. */}
       <PhotoPicker d={d} current={person.account ? person.ownPhoto : person.photo} change={photo} onChange={setPhotoChange} />
       {person.account && (
@@ -94,6 +148,15 @@ export function EditDialog({ lang, family, person, manage, onClose, onDeleted }:
           </ul>
         </div>
       )}
+
+      <fieldset className="mb-4">
+        <legend className="text-sm font-medium">{ui.parents}</legend>
+        <p className="mb-2 text-xs text-muted">{ui.parentsHint}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {parentSelect(ui.parentFirst, parentA, setParentA, parentB)}
+          {parentSelect(ui.parentSecond, parentB, setParentB, parentA)}
+        </div>
+      </fieldset>
 
       {!isRoot && (
         <div className="mb-4 space-y-2 text-sm">

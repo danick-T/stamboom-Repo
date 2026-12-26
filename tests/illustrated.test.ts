@@ -60,15 +60,49 @@ describe("illustrated tree layout", () => {
     const l = layoutFor("me", true, fam);
     const love = at(l, "love");
     expect(love.x).toBeGreaterThan(0);
-    expect(l.hearts).toHaveLength(1);
-    expect(l.hearts[0].x).toBeGreaterThan(0);
-    expect(l.hearts[0].x).toBeLessThan(love.x);
+    // One heart for the partner, one between the parents (never linked as a couple: broken).
+    const partnerHearts = l.hearts.filter((h) => h.y > -100);
+    expect(partnerHearts).toHaveLength(1);
+    expect(partnerHearts[0].x).toBeGreaterThan(0);
+    expect(partnerHearts[0].x).toBeLessThan(love.x);
+    expect(partnerHearts[0].broken).toBe(false);
+    expect(l.hearts.filter((h) => h.y < -100).map((h) => h.broken)).toEqual([true]);
     // William: two partners on the right, his brothers and sisters after them.
     const william = layoutFor("william");
     const partner = william.people.filter((p) => p.role === "partner").at(-1)!;
     expect(partner.x).toBeGreaterThan(0);
     const rightSibs = william.people.filter((p) => p.role === "sibling" && p.x > 0);
     for (const s of rightSibs) expect(s.x).toBeGreaterThan(partner.x);
+  });
+
+  it("a heart before each partner and between the parents, broken for exes", () => {
+    const p = (id: string, gender: Person["gender"], parents: string[] = [], partners: Person["partners"] = []): Person => ({
+      id, name: id, gender, side: "self", parents, partners,
+    });
+    const fam = buildFamily(
+      [
+        p("gert", "m", [], [{ id: "ana", status: "ex" }, { id: "mom", status: "current" }]),
+        p("ana", "f"),
+        p("mom", "f"),
+        p("kian", "m", ["gert", "ana"]),
+        p("sam", "m", ["gert", "mom"]),
+      ],
+      "gert",
+    );
+    // Gert: the current partner first with a whole heart, then the ex with a broken one.
+    const g = layoutFor("gert", false, fam);
+    const [mom, ana] = [at(g, "mom"), at(g, "ana")];
+    expect(mom.x).toBeLessThan(ana.x);
+    expect(g.hearts.map((h) => h.broken)).toEqual([false, true]);
+    expect(g.hearts[0].x).toBeLessThan(mom.x - mom.size / 2);
+    expect(g.hearts[1].x).toBeGreaterThan(mom.x + mom.size / 2);
+    expect(g.hearts[1].x).toBeLessThan(ana.x - ana.size / 2);
+    // Kian: Gert and his ex above him, with a broken heart between them.
+    const k = layoutFor("kian", false, fam);
+    expect(k.people.filter((x) => x.role === "parent").map((x) => x.id).sort()).toEqual(["ana", "gert"]);
+    expect(k.hearts).toEqual([{ x: 0, y: at(k, "gert").y + 6, size: 24, broken: true }]);
+    // Sam: parents still together.
+    expect(layoutFor("sam", false, fam).hearts.map((h) => h.broken)).toEqual([false]);
   });
 
   it("at most three brothers and sisters per side", () => {

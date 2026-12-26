@@ -7,8 +7,10 @@ import { focusGroups, type FocusRole } from "@/lib/focus";
 import { dictionaries } from "@/lib/i18n";
 import type { Dictionary } from "@/lib/i18n/types";
 import { type BranchTone, ILLU_LABEL_W, illustratedLayout, type IlluSide, type LeafTone } from "@/lib/illustrated";
+import type { KinColor } from "@/lib/kin";
 import type { Lang, Person, Relation } from "@/lib/types";
-import { pillFor } from "./FocusView";
+import { pillFor, useKinColors } from "./FocusView";
+import { DECEASED_FILTER, Dove, DoveBadge, Heart } from "./marks";
 
 export type IllustratedViewProps = {
   lang: Lang;
@@ -71,6 +73,7 @@ export function IllustratedView({ lang, family, relations, focusId, editable, ow
   // The open "+N" list, remembered with the person it belongs to so it closes when the middle changes.
   const [openMore, setOpenMore] = useState<{ focusId: string; index: number } | null>(null);
   const moreIndex = openMore && openMore.focusId === focusId ? openMore.index : null;
+  const colorOf = useKinColors(family);
 
   useEffect(() => {
     const el = wrap.current;
@@ -181,18 +184,18 @@ export function IllustratedView({ lang, family, relations, focusId, editable, ow
                     </g>
                   );
                 })}
-
-                {layout.hearts.map((h, i) => (
-                  <path
-                    key={i}
-                    transform={`translate(${h.x} ${h.y}) scale(1.1)`}
-                    d="M 0 6 C -9 0 -9 -8 -3.5 -8 C -1.5 -8 0 -6.5 0 -5 C 0 -6.5 1.5 -8 3.5 -8 C 9 -8 9 0 0 6 Z"
-                    fill="#e08a6f"
-                    stroke="#fffdf7"
-                    strokeWidth="1.5"
-                  />
-                ))}
               </svg>
+
+              {/* Hearts between partners and between the parents: broken for exes. Outside the hidden svg so they keep their label. */}
+              {layout.hearts.map((h, i) => (
+                <span
+                  key={`heart-${i}`}
+                  className="pointer-events-none absolute flex items-center justify-center rounded-full bg-[#fffdf7]/85"
+                  style={{ width: h.size + 8, height: h.size + 8, left: h.x - h.size / 2 - 4, top: h.y - h.size / 2 - 4, boxShadow: "0 3px 8px -5px rgba(60,50,20,0.55)" }}
+                >
+                  <Heart broken={h.broken} size={h.size} label={h.broken ? ui.heartEx : ui.heartTogether} />
+                </span>
+              ))}
 
               {layout.noParents && (
                 <p className="absolute w-64 -translate-x-1/2 rounded-xl bg-card/85 px-3 py-1.5 text-center text-sm italic text-muted" style={{ left: layout.noParents.x, top: layout.noParents.y - 16 }}>
@@ -206,10 +209,11 @@ export function IllustratedView({ lang, family, relations, focusId, editable, ow
                 const isCenter = p.role === "center";
                 const role = isCenter ? "" : roleWord(d, lang, p.role, person, center);
                 const click = () => (isCenter ? onOpen() : onFocus(p.id));
-                const label = `${name ?? ui.unknownName}, ${isCenter ? ui.openDetails : role}${person.account ? `, ${ui.hasAccount}` : ""}`;
+                const label = `${name ?? ui.unknownName}, ${isCenter ? ui.openDetails : role}${person.deceased ? `, ${ui.deceased}` : ""}${person.account ? `, ${ui.hasAccount}` : ""}`;
+                const color = colorOf(p.id);
                 return (
                   <div key={p.id} className="absolute left-0 top-0" style={{ transform: `translate(${p.x}px, ${p.y}px)` }}>
-                    <Circle person={person} size={p.size} side={p.side} strong={isCenter} label={label} onClick={click} />
+                    <Circle person={person} size={p.size} side={p.side} strong={isCenter} ring={color} deceasedLabel={ui.deceased} label={label} onClick={click} />
                     {isCenter ? (
                       <div className="absolute left-0 flex w-max -translate-x-1/2 flex-col items-center" style={{ top: p.size / 2 + 8 }}>
                         <button
@@ -224,7 +228,7 @@ export function IllustratedView({ lang, family, relations, focusId, editable, ow
                         </button>
                       </div>
                     ) : (
-                      <NameCard top={p.size / 2 + 6} name={name ?? ui.unknownName} known={!!name} role={role} onClick={click} />
+                      <NameCard top={p.size / 2 + 10} name={name ?? ui.unknownName} known={!!name} role={role} accent={color.accent} onClick={click} />
                     )}
                   </div>
                 );
@@ -312,11 +316,25 @@ export function IllustratedView({ lang, family, relations, focusId, editable, ow
                           className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full font-display text-[12px] font-semibold"
                           style={{ background: t.bg, border: `2px ${name ? "solid" : "dashed"} ${t.border}`, color: t.text }}
                         >
-                          {person.photo ? <img src={person.photo} alt="" className="h-full w-full object-cover" draggable={false} /> : initials(person)}
+                          {person.photo ? (
+                            <img src={person.photo} alt="" className="h-full w-full object-cover" style={{ filter: person.deceased ? DECEASED_FILTER : undefined }} draggable={false} />
+                          ) : (
+                            initials(person)
+                          )}
                         </span>
                         <span className="min-w-0 leading-tight">
-                          <span className={`block truncate font-display text-sm font-semibold ${name ? "text-ink" : "italic text-muted"}`}>{name ?? ui.unknownName}</span>
-                          <span className="block truncate text-[12px] text-muted">{roleWord(d, lang, openList.role, person, center)}</span>
+                          <span className={`flex items-center gap-1 font-display text-sm font-semibold ${name ? "text-ink" : "italic text-muted"}`}>
+                            <span className="truncate">{name ?? ui.unknownName}</span>
+                            {person.deceased && (
+                              <span className="flex shrink-0" title={ui.deceased}>
+                                <Dove size={15} />
+                                <span className="sr-only">{ui.deceased}</span>
+                              </span>
+                            )}
+                          </span>
+                          <span className="block truncate text-[12px] font-semibold" style={{ color: colorOf(id).accent }}>
+                            {roleWord(d, lang, openList.role, person, center)}
+                          </span>
                         </span>
                       </button>
                     </li>
@@ -355,7 +373,7 @@ function Scenery() {
   );
 }
 
-function NameCard({ top, name, known, role, onClick }: { top: number; name: string; known: boolean; role: string; onClick: () => void }) {
+function NameCard({ top, name, known, role, accent, onClick }: { top: number; name: string; known: boolean; role: string; accent?: string; onClick: () => void }) {
   return (
     // Same as clicking the circle, which already carries the label for screen readers.
     <button
@@ -364,19 +382,31 @@ function NameCard({ top, name, known, role, onClick }: { top: number; name: stri
       aria-hidden
       onClick={onClick}
       className="group absolute left-0 flex w-max -translate-x-1/2 flex-col items-center rounded-lg bg-card/92 px-2.5 pb-1 pt-0.5 text-center leading-tight shadow-[0_4px_12px_-10px_rgba(60,50,20,0.6)] transition hover:bg-card"
-      style={{ top, maxWidth: ILLU_LABEL_W }}
+      style={{ top, maxWidth: ILLU_LABEL_W, boxShadow: accent ? `inset 0 -2.5px 0 ${accent}, 0 4px 12px -10px rgba(60,50,20,0.6)` : undefined }}
     >
       <span className={`line-clamp-2 max-w-full break-words font-display text-[15px] font-semibold ${known ? "text-ink" : "italic text-ink/80"}`}>{name}</span>
-      {role && <span className="max-w-full truncate text-[12px] text-muted">{role}</span>}
+      {role && (
+        <span className={`max-w-full truncate text-[12px] ${accent ? "font-semibold" : "text-muted"}`} style={accent ? { color: accent } : undefined}>
+          {role}
+        </span>
+      )}
     </button>
   );
 }
 
-function Circle({ person, size, side, strong, label, onClick }: { person: Person; size: number; side: IlluSide; strong: boolean; label: string; onClick: () => void }) {
-  // The account mark sits on the circle's edge, at the bottom right (45°).
+type CircleProps = { person: Person; size: number; side: IlluSide; strong: boolean; ring: KinColor; deceasedLabel: string; label: string; onClick: () => void };
+
+function Circle({ person, size, side, strong, ring, deceasedLabel, label, onClick }: CircleProps) {
+  // The account mark sits on the circle's edge, at the bottom right (45°); the dove at the top right.
   const dot = Math.max(12, Math.round(size * 0.14));
+  const dove = Math.max(24, Math.round(size * 0.26));
   const edge = (size / 2) * Math.SQRT1_2;
   const t = circleTone[side];
+  // Outer ring in the generation colour, a light gap between it and the circle.
+  const ringW = strong ? 5 : 3;
+  const gap = 2;
+  const outer = size + 2 * (ringW + gap);
+  const soft = person.deceased ? DECEASED_FILTER : undefined;
   const style: CSSProperties = {
     width: size,
     height: size,
@@ -392,16 +422,38 @@ function Circle({ person, size, side, strong, label, onClick }: { person: Person
   };
   return (
     <>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute rounded-full"
+        style={{
+          width: outer,
+          height: outer,
+          left: -outer / 2,
+          top: -outer / 2,
+          border: `${ringW}px ${ring.dashed ? "dashed" : "solid"} ${ring.border}`,
+          boxShadow: `inset 0 0 0 ${gap}px rgba(255,253,247,0.95)${strong ? `, 0 0 0 6px color-mix(in srgb, ${ring.border} 25%, transparent)` : ""}`,
+          opacity: ring.dashed ? 0.85 : 1,
+        }}
+      />
       <button
         type="button"
         onClick={onClick}
         aria-label={label}
         title={label}
         style={style}
-        className="absolute flex items-center justify-center overflow-hidden rounded-full font-display font-semibold transition-[filter,transform] duration-200 hover:scale-[1.04] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-glow"
+        className="absolute flex items-center justify-center overflow-hidden rounded-full font-display font-semibold transition-[filter,transform] duration-200 hover:scale-[1.04] hover:brightness-[0.98] focus-visible:outline-2 focus-visible:outline-offset-[8px] focus-visible:outline-glow"
       >
-        {person.photo ? <img src={person.photo} alt="" className="h-full w-full object-cover" draggable={false} /> : initials(person)}
+        {person.photo ? (
+          <img src={person.photo} alt="" className="h-full w-full object-cover" style={{ filter: soft }} draggable={false} />
+        ) : (
+          <span style={{ filter: soft, opacity: person.deceased ? 0.75 : undefined }}>{initials(person)}</span>
+        )}
       </button>
+      {person.deceased && (
+        <span className="pointer-events-none absolute" style={{ width: dove, height: dove, left: edge - dove / 2, top: -edge - dove / 2 }}>
+          <DoveBadge label={deceasedLabel} size={dove} className="left-0 top-0" />
+        </span>
+      )}
       {person.account && (
         <span
           aria-hidden

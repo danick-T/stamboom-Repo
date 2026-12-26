@@ -5,14 +5,16 @@ import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 import { SearchIcon } from "@/components/nav/icons";
 import { AccountDot } from "@/components/tree/Avatar";
+import { DECEASED_FILTER, Dove } from "@/components/tree/marks";
 import { buildFamily, computeRelations, displayName, initials } from "@/lib/family";
 import { dictionaries, shortLabel } from "@/lib/i18n";
+import { kinColor, kinMap } from "@/lib/kin";
 import type { Lang, Person, RelationKey, Side } from "@/lib/types";
 
 type Filter = "all" | "mom" | "dad";
 
 /** Closest first: the owner, parents, siblings, grandparents, aunts/uncles, cousins, then the rest. */
-const RANK: RelationKey[] = ["self", "parent", "sibling", "grandparent", "auntUncle", "cousin", "stepparent", "cousinPartner", "cousinChild", "godparent", "relative"];
+const RANK: RelationKey[] = ["self", "parent", "sibling", "stepsibling", "grandparent", "auntUncle", "cousin", "stepparent", "cousinPartner", "cousinChild", "godparent", "relative"];
 
 /** Same colours as the circles in the focus view. */
 const tone: Record<Side, { bg: string; border: string; text: string }> = {
@@ -35,6 +37,7 @@ export function FamilyList({ lang, people, rootId }: { lang: Lang; people: Perso
   const rows = useMemo(() => {
     const family = buildFamily(people, rootId);
     const relations = computeRelations(family);
+    const kin = kinMap(family);
     const collator = new Intl.Collator(lang, { sensitivity: "base" });
     return family.people
       .map((p) => {
@@ -42,9 +45,12 @@ export function FamilyList({ lang, people, rootId }: { lang: Lang; people: Perso
         // The computed relation is always the last one (hand-added roles come first).
         const base = rels[rels.length - 1]?.key ?? "relative";
         const name = displayName(p);
+        const k = kin.get(p.id);
         return {
           person: p,
           name,
+          // Same generation colour as the circles in the trees.
+          color: k ? kinColor(k.gen, k.kin) : kinColor(0, "step"),
           label: shortLabel(d, rels, p.gender),
           rank: RANK.indexOf(base),
           text: fold([name, p.nickname, p.realName].filter(Boolean).join(" ")),
@@ -114,28 +120,43 @@ export function FamilyList({ lang, people, rootId }: { lang: Lang; people: Perso
         </p>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
-          {shown.map(({ person: p, name, label }) => (
+          {shown.map(({ person: p, name, label, color }) => (
             <li key={p.id}>
               <Link
                 href={`/?focus=${encodeURIComponent(p.id)}`}
-                className="flex items-center gap-3 px-4 py-3 transition hover:bg-paper focus-visible:bg-paper focus-visible:outline-none"
+                className="flex items-center gap-3 py-3 pl-3 pr-4 transition hover:bg-paper focus-visible:bg-paper focus-visible:outline-none"
+                style={{ borderLeft: `4px ${color.dashed ? "dashed" : "solid"} ${color.border}` }}
               >
                 <span className="relative shrink-0">
                   {p.photo ? (
-                    <img src={p.photo} alt="" width={44} height={44} className="h-11 w-11 rounded-full border-2 object-cover" style={{ borderColor: tone[p.side].border }} />
+                    <img
+                      src={p.photo}
+                      alt=""
+                      width={44}
+                      height={44}
+                      className="h-11 w-11 rounded-full border-2 object-cover"
+                      style={{ borderColor: tone[p.side].border, filter: p.deceased ? DECEASED_FILTER : undefined }}
+                    />
                   ) : (
                     <span
                       aria-hidden
                       className="flex h-11 w-11 items-center justify-center rounded-full border-2 font-display text-sm font-semibold"
                       style={{ background: tone[p.side].bg, borderColor: tone[p.side].border, color: tone[p.side].text }}
                     >
-                      {initials(p)}
+                      <span style={{ filter: p.deceased ? DECEASED_FILTER : undefined, opacity: p.deceased ? 0.75 : undefined }}>{initials(p)}</span>
                     </span>
                   )}
                   {p.account && <AccountDot label={ui.hasAccount} size={13} className="-bottom-0.5 -right-0.5" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate font-medium ${name ? "text-ink" : "italic text-muted"}`}>{name ?? ui.unknownName}</span>
+                  <span className={`flex items-center gap-1.5 font-medium ${name ? "text-ink" : "italic text-muted"}`}>
+                    <span className="truncate">{name ?? ui.unknownName}</span>
+                    {p.deceased && (
+                      <span className="flex shrink-0">
+                        <Dove size={17} label={ui.deceased} />
+                      </span>
+                    )}
+                  </span>
                   <span className="block truncate text-sm text-muted">
                     {label}
                     {p.location && <> · {p.location}</>}

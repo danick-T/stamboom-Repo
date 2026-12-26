@@ -29,6 +29,13 @@
       "when": 1798297998727,
       "tag": "0003_tree_members",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798321453600,
+      "tag": "0004_deceased",
+      "breakpoints": true
     }
   ]
 }

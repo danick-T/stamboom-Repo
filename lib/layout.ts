@@ -4,15 +4,17 @@ export const CARD_W = 172;
 export const CARD_H = 68;
 const GAP_X = 18; // between cards in one row
 const GAP_BLOCK = 44; // between families next to each other
-const ROW_H = 190; // between generations
+export const ROW_H = 190; // between generations
 const UNION_DROP = 20; // union point sits this far below a couple
 
 export type SideFilter = "all" | "mom" | "dad";
 
 export type Placed = { id: string; x: number; y: number };
+/** A couple's meeting point; `ex` when they are no longer together. */
+export type PlacedUnion = Placed & { ex: boolean };
 export type Layout = {
   people: Placed[];
-  unions: Placed[];
+  unions: PlacedUnion[];
   edges: GraphEdge[];
 };
 
@@ -37,6 +39,21 @@ export function layoutFamily(f: Family, filter: SideFilter = "all"): Layout {
 
   const take = (ids: string[]) => ids.filter((id) => f.byId.has(id) && !placed.has(id));
 
+  // A person with their partners, and each partner's other partners (a
+  // stepfather's ex) right next to them, so the children of every couple
+  // hang under that couple. Everyone returned is marked placed.
+  const household = (id: string) => {
+    const row = [id];
+    for (const p of take(partnersOf(id))) {
+      if (row.includes(p)) continue;
+      row.push(p);
+      placed.add(p);
+      for (const q of take(partnersOf(p))) if (!row.includes(q)) row.push(q);
+      for (const q of row) placed.add(q);
+    }
+    return row;
+  };
+
   function buildBlock(row: string[]): Block {
     for (const id of row) placed.add(id);
     // Children of this row, grouped by their other parent in row order.
@@ -48,27 +65,24 @@ export function layoutFamily(f: Family, filter: SideFilter = "all"): Layout {
     for (const k of kids) placed.add(k);
     return {
       row,
-      kids: kids.map((k) => {
-        const partners = take(partnersOf(k));
-        for (const p of partners) placed.add(p);
-        return buildBlock([k, ...partners]);
-      }),
+      kids: kids.map((k) => buildBlock(household(k))),
     };
   }
 
   const siblingBlocks = (grandparents: string[], parent: string | undefined) => {
     const sibs = take([...new Set(grandparents.flatMap(childrenOf))]).filter((id) => id !== parent && !root.parents.includes(id));
     for (const s of sibs) placed.add(s);
-    return sibs.map((s) => {
-      const partners = take(partnersOf(s));
-      for (const p of partners) placed.add(p);
-      return buildBlock([s, ...partners]);
-    });
+    return sibs.map((s) => buildBlock(household(s)));
   };
 
-  // Middle: mom, dad and their other partners.
+  // Middle: mom, dad and their other partners, each with their own exes
+  // next to them (outwards), so a half brother sits under his two parents.
   const otherPartners = (id: string | undefined, not: string | undefined) =>
-    id ? partnersOf(id).filter((p) => p !== not && f.byId.has(p)) : [];
+    id
+      ? partnersOf(id)
+          .filter((p) => p !== not && f.byId.has(p))
+          .flatMap((p) => [p, ...take(partnersOf(p)).filter((q) => q !== id && q !== not)])
+      : [];
   if (momId) placed.add(momId);
   if (dadId) placed.add(dadId);
   const momSide = filter !== "dad" ? siblingBlocks(grandMom, momId) : [];
@@ -176,7 +190,7 @@ export function layoutFamily(f: Family, filter: SideFilter = "all"): Layout {
 
   // Union points and edges between visible people.
   const all = buildEdges(f);
-  const unions: Placed[] = [];
+  const unions: PlacedUnion[] = [];
   const perPerson = new Map<string, number>();
   for (const u of all.unions) {
     const a = pos.get(u.a);
@@ -186,12 +200,31 @@ export function layoutFamily(f: Family, filter: SideFilter = "all"): Layout {
     const n = Math.max(perPerson.get(u.a) ?? 0, perPerson.get(u.b) ?? 0);
     perPerson.set(u.a, n + 1);
     perPerson.set(u.b, n + 1);
-    unions.push({ id: u.id, x: (a.x + b.x) / 2 + CARD_W / 2, y: Math.max(a.y, b.y) + CARD_H + UNION_DROP + n * 12 });
+    const ex = f.byId.get(u.a)?.partners.find((p) => p.id === u.b)?.status === "ex";
+    unions.push({ id: u.id, x: (a.x + b.x) / 2 + CARD_W / 2, y: Math.max(a.y, b.y) + CARD_H + UNION_DROP + n * 12, ex });
   }
   const visible = new Set([...pos.keys(), ...unions.map((u) => u.id)]);
   const edges = all.edges.filter((e) => visible.has(e.source) && visible.has(e.target));
 
   return { people: [...pos.values()], unions, edges };
+}
+
+/**
+ * The generation of every row of cards (most people in a row decide), for
+ * the coloured bands behind the full tree. `genOf` comes from kinMap.
+ */
+export function rowGenerations(people: Placed[], genOf: (id: string) => number | undefined): { y: number; gen: number }[] {
+  const counts = new Map<number, Map<number, number>>();
+  for (const p of people) {
+    const g = genOf(p.id);
+    if (g === undefined) continue;
+    const row = counts.get(p.y) ?? new Map<number, number>();
+    row.set(g, (row.get(g) ?? 0) + 1);
+    counts.set(p.y, row);
+  }
+  return [...counts]
+    .map(([y, row]) => ({ y, gen: [...row].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0] }))
+    .sort((a, b) => a.y - b.y);
 }
 
 export { unionId };

@@ -11,6 +11,20 @@ describe("checking input", () => {
     expect(cleanDraft({ name: "X", gender: "m", description: "a".repeat(900) })!.description).toHaveLength(500);
   });
 
+  it("keeps 'passed away' only when it is really true", () => {
+    expect(cleanDraft({ name: "Jean", gender: "m", deceased: true })!.deceased).toBe(true);
+    expect(cleanDraft({ name: "Jean", gender: "m", deceased: "yes" })!.deceased).toBeUndefined();
+    expect(cleanDraft({ name: "Jean", gender: "m" })!.deceased).toBeUndefined();
+  });
+
+  it("keeps the shared parent of a half-sibling", () => {
+    const r = cleanAddRequest({ kind: "sibling", shareParent: "gert", otherParentId: "lisa", person: { name: "Kian", gender: "m", deceased: true } })!;
+    expect(r.shareParent).toBe("gert");
+    expect(r.otherParentId).toBe("lisa");
+    expect(r.person.deceased).toBe(true);
+    expect(cleanAddRequest({ kind: "sibling", shareParent: "x'; drop", person: { name: "K", gender: "m" } })!.shareParent).toBeUndefined();
+  });
+
   it("refuses unknown kinds and odd ids", () => {
     expect(cleanAddRequest({ kind: "boss", person: { name: "X", gender: "m" } })).toBeNull();
     expect(cleanAddRequest({ kind: "child", targetId: "a'; drop", person: { name: "X", gender: "m" } })!.targetId).toBeUndefined();

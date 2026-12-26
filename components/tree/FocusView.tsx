@@ -1,12 +1,14 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- private photos come from our own /api/photo */
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { displayName, type Family, initials } from "@/lib/family";
 import { focusGroups, focusLayout, type FocusRole, LABEL_W } from "@/lib/focus";
 import { dictionaries, shortLabel } from "@/lib/i18n";
 import type { Dictionary } from "@/lib/i18n/types";
+import { type KinColor, kinColor, kinMap } from "@/lib/kin";
 import type { Lang, Person, Relation, Side } from "@/lib/types";
+import { DECEASED_FILTER, DoveBadge, Heart } from "./marks";
 
 type Props = {
   lang: Lang;
@@ -40,12 +42,22 @@ export function pillFor(d: Dictionary, family: Family, relations: Map<string, Re
   return relation;
 }
 
+/** Everyone's colour from their generation and link to the root, shared with the full view. */
+export function useKinColors(family: Family): (id: string) => KinColor {
+  const kin = useMemo(() => kinMap(family), [family]);
+  return (id: string) => {
+    const k = kin.get(id);
+    return k ? kinColor(k.gen, k.kin) : kinColor(0, "step");
+  };
+}
+
 /** One person large in the middle, their close family around them (see docs/style*.png). */
 export function FocusView({ lang, family, relations, focusId, editable, ownTree, onFocus, onOpen, onAdd }: Props) {
   const d = dictionaries[lang];
   const ui = d.ui;
   const wrap = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState({ w: 0, h: 0 });
+  const colorOf = useKinColors(family);
 
   useEffect(() => {
     const el = wrap.current;
@@ -120,13 +132,18 @@ export function FocusView({ lang, family, relations, focusId, editable, ownTree,
                 strokeDasharray={l.style === "dotted" ? "1 7" : l.style === "dashed" ? "5 6" : undefined}
               />
             ))}
-            {layout.equals && (
-              <g stroke="var(--line)" strokeWidth="2.5" strokeLinecap="round">
-                <path d={`M ${layout.equals.x - 10} -4 H ${layout.equals.x + 10}`} />
-                <path d={`M ${layout.equals.x - 10} 4 H ${layout.equals.x + 10}`} />
-              </g>
-            )}
           </svg>
+
+          {/* Hearts between partners and between the parents: broken for exes. Outside the hidden svg so they keep their label. */}
+          {layout.hearts.map((h, i) => (
+            <span
+              key={`heart-${focusId}-${i}`}
+              className="lines-enter pointer-events-none absolute flex"
+              style={{ left: h.x - h.size / 2, top: h.y - h.size / 2, filter: "drop-shadow(0 1px 1.5px rgba(60,40,20,0.25))" }}
+            >
+              <Heart broken={h.broken} size={h.size} label={h.broken ? ui.heartEx : ui.heartTogether} />
+            </span>
+          ))}
 
           {layout.noParents && (
             <p key={`np-${focusId}`} className="lines-enter absolute w-64 -translate-x-1/2 text-center text-sm italic text-muted" style={{ left: layout.noParents.x, top: layout.noParents.y - 10 }}>
@@ -140,6 +157,7 @@ export function FocusView({ lang, family, relations, focusId, editable, ownTree,
             const isCenter = p.role === "center";
             const role = p.role === "partner" && exPartner(p.id) ? ui.partnerEx : roleText[p.role];
             const click = () => (isCenter ? onOpen() : onFocus(p.id));
+            const color = colorOf(p.id);
             return (
               <div key={p.id} className="focus-move absolute left-0 top-0" style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: `transform ${MOVE}` }}>
                 <div className="focus-enter relative">
@@ -148,7 +166,9 @@ export function FocusView({ lang, family, relations, focusId, editable, ownTree,
                     size={p.size}
                     strong={isCenter}
                     faded={p.role === "grandparent"}
-                    label={`${isCenter ? ui.openDetails : `${name ?? ui.unknownName}${role ? `, ${role}` : ""}`}${person.account ? `, ${ui.hasAccount}` : ""}`}
+                    ring={color}
+                    deceasedLabel={ui.deceased}
+                    label={`${isCenter ? ui.openDetails : `${name ?? ui.unknownName}${role ? `, ${role}` : ""}`}${person.deceased ? `, ${ui.deceased}` : ""}${person.account ? `, ${ui.hasAccount}` : ""}`}
                     onClick={click}
                   />
                   {!isCenter && (
@@ -163,7 +183,11 @@ export function FocusView({ lang, family, relations, focusId, editable, ownTree,
                       >
                         {name ?? ui.unknownName}
                       </button>
-                      {role && <p className="mt-0.5 truncate text-[11px] text-muted">{role}</p>}
+                      {role && (
+                        <p className="mt-0.5 truncate text-[11px] font-semibold" style={{ color: color.accent }}>
+                          {role}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -209,11 +233,19 @@ export function FocusView({ lang, family, relations, focusId, editable, ownTree,
   );
 }
 
-function Circle({ person, size, strong, faded, label, onClick }: { person: Person; size: number; strong: boolean; faded: boolean; label: string; onClick: () => void }) {
-  // The account mark sits on the circle's edge, at the bottom right (45°).
+type CircleProps = { person: Person; size: number; strong: boolean; faded: boolean; ring: KinColor; deceasedLabel: string; label: string; onClick: () => void };
+
+function Circle({ person, size, strong, faded, ring, deceasedLabel, label, onClick }: CircleProps) {
+  // The account mark sits on the circle's edge, at the bottom right (45°); the dove at the top right.
   const dot = Math.max(12, Math.round(size * 0.16));
+  const dove = Math.max(22, Math.round(size * 0.28));
   const edge = (size / 2) * Math.SQRT1_2;
   const t = tone[person.side];
+  // Outer ring in the generation colour, a white gap between it and the circle.
+  const ringW = strong ? 4 : 2.5;
+  const gap = 2;
+  const outer = size + 2 * (ringW + gap);
+  const soft = person.deceased ? DECEASED_FILTER : undefined;
   const style: CSSProperties = {
     width: size,
     height: size,
@@ -231,9 +263,32 @@ function Circle({ person, size, strong, faded, label, onClick }: { person: Perso
   };
   return (
     <>
-      <button type="button" onClick={onClick} aria-label={label} title={label} style={style} className="absolute flex items-center justify-center overflow-hidden rounded-full font-display font-semibold hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-glow">
-        {person.photo ? <img src={person.photo} alt="" className="h-full w-full object-cover" draggable={false} /> : initials(person)}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute rounded-full"
+        style={{
+          width: outer,
+          height: outer,
+          left: -outer / 2,
+          top: -outer / 2,
+          border: `${ringW}px ${ring.dashed ? "dashed" : "solid"} ${ring.border}`,
+          boxShadow: `inset 0 0 0 ${gap}px rgba(255,255,255,0.9)${strong ? `, 0 0 0 5px color-mix(in srgb, ${ring.border} 22%, transparent)` : ""}`,
+          opacity: faded ? 0.8 : ring.dashed ? 0.85 : 1,
+          transition: `width ${MOVE}, height ${MOVE}, left ${MOVE}, top ${MOVE}`,
+        }}
+      />
+      <button type="button" onClick={onClick} aria-label={label} title={label} style={style} className="absolute flex items-center justify-center overflow-hidden rounded-full font-display font-semibold hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-offset-[7px] focus-visible:outline-glow">
+        {person.photo ? (
+          <img src={person.photo} alt="" className="h-full w-full object-cover" style={{ filter: soft }} draggable={false} />
+        ) : (
+          <span style={{ filter: soft, opacity: person.deceased ? 0.75 : undefined }}>{initials(person)}</span>
+        )}
       </button>
+      {person.deceased && (
+        <span className="pointer-events-none absolute" style={{ width: dove, height: dove, left: edge - dove / 2, top: -edge - dove / 2, transition: `left ${MOVE}, top ${MOVE}` }}>
+          <DoveBadge label={deceasedLabel} size={dove} className="left-0 top-0" />
+        </span>
+      )}
       {person.account && (
         <span
           aria-hidden

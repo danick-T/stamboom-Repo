@@ -11,6 +11,7 @@ import { dictionaries, relationSentence } from "@/lib/i18n";
 import type { AddKind, Lang, Person, PersonAccount, Relation } from "@/lib/types";
 import { kindLabel } from "./AddDialog";
 import { pillFor, tone } from "./FocusView";
+import { DECEASED_FILTER, Dove, DoveBadge, Heart } from "./marks";
 
 type Props = {
   lang: Lang;
@@ -81,10 +82,15 @@ export function PersonPanel({ lang, family, relations, id, ownTree, sheetOpen, o
   const pill = pillFor(d, family, relations, id, ownTree);
 
   const links = [
-    { title: ui.parents, ids: person.parents },
-    { title: ui.partners, ids: person.partners.map((p) => p.id) },
-    { title: ui.children, ids: family.children.get(id) ?? [] },
+    { key: "parents", title: ui.parents, ids: person.parents },
+    { key: "partners", title: ui.partners, ids: person.partners.map((p) => p.id) },
+    { key: "children", title: ui.children, ids: family.children.get(id) ?? [] },
   ].filter((g) => g.ids.length > 0);
+  const partnerIsEx = (other: string) => person.partners.find((p) => p.id === other)?.status === "ex";
+  // The two parents are exes, or not a couple at all.
+  const [p1, p2] = person.parents;
+  const parentLink = p1 && p2 ? family.byId.get(p1)?.partners.find((p) => p.id === p2) : undefined;
+  const parentsSplit = !!p1 && !!p2 && family.byId.has(p1) && family.byId.has(p2) && (!parentLink || parentLink.status === "ex");
 
   const sectionTitle = "text-[11px] font-semibold uppercase tracking-wider text-muted";
 
@@ -106,7 +112,7 @@ export function PersonPanel({ lang, family, relations, id, ownTree, sheetOpen, o
             <Chevron dir="left" />
           </button>
           <button type="button" onClick={() => setPanelFolded(false)} aria-label={`${ui.panelExpand}: ${name ?? ui.unknownName}`} className="rounded-full">
-            <PanelAvatar person={person} size={32} />
+            <PanelAvatar person={person} size={32} deceasedLabel={ui.deceased} />
           </button>
         </div>
       )}
@@ -115,7 +121,7 @@ export function PersonPanel({ lang, family, relations, id, ownTree, sheetOpen, o
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
           <div className="flex items-start gap-3">
-            <PanelAvatar person={person} size={56} />
+            <PanelAvatar person={person} size={56} deceasedLabel={ui.deceased} />
             <div className="min-w-0 flex-1 pt-0.5">
               <h2 className={`font-display text-2xl font-semibold leading-tight ${name ? "" : "italic text-muted"}`}>{name ?? ui.unknownName}</h2>
               <span
@@ -126,6 +132,12 @@ export function PersonPanel({ lang, family, relations, id, ownTree, sheetOpen, o
                 {pill}
               </span>
               {person.nickname && <p className="mt-1 text-sm text-muted">« {person.nickname} »</p>}
+              {person.deceased && (
+                <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-muted">
+                  <Dove size={18} />
+                  {ui.deceased}
+                </p>
+              )}
             </div>
             <button type="button" onClick={onClose} aria-label={ui.close} className="-mr-1 -mt-1 rounded-full p-2 text-muted hover:bg-paper hover:text-ink sm:hidden">
               ✕
@@ -189,21 +201,29 @@ export function PersonPanel({ lang, family, relations, id, ownTree, sheetOpen, o
           )}
 
           {links.map((g) => (
-            <div key={g.title} className="mt-5">
+            <div key={g.key} className="mt-5">
               <h3 className={`mb-1.5 ${sectionTitle}`}>{g.title}</h3>
-              <div className="flex flex-wrap gap-1.5">
-                {g.ids.map((other) => {
+              <div className="flex flex-wrap items-center gap-1.5">
+                {g.ids.map((other, i) => {
                   const p = family.byId.get(other);
                   if (!p) return null;
+                  const ex = g.key === "partners" && partnerIsEx(other);
                   return (
-                    <button
-                      key={other}
-                      type="button"
-                      onClick={() => onPick(other)}
-                      className={`rounded-full border border-line px-3 py-1 text-sm hover:bg-paper ${p.name ? "" : "italic text-muted"}`}
-                    >
-                      {displayName(p) ?? ui.unknownName}
-                    </button>
+                    <span key={other} className="contents">
+                      {/* Between the two parents: a heart, broken when they are not together. */}
+                      {g.key === "parents" && i === 1 && g.ids.length === 2 && (
+                        <Heart broken={parentsSplit} size={16} label={parentsSplit ? ui.heartEx : ui.heartTogether} />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onPick(other)}
+                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm hover:bg-paper ${ex ? "border-dashed border-line text-muted" : "border-line"} ${p.name ? "" : "italic text-muted"}`}
+                      >
+                        {g.key === "partners" && <Heart broken={ex} size={14} label={ex ? ui.heartEx : ui.heartTogether} />}
+                        {displayName(p) ?? ui.unknownName}
+                        {p.deceased && <Dove size={14} label={ui.deceased} />}
+                      </button>
+                    </span>
                   );
                 })}
               </div>
@@ -238,16 +258,24 @@ export function PersonPanel({ lang, family, relations, id, ownTree, sheetOpen, o
   );
 }
 
-/** Photo or initials in a circle with the person's side colour, like the circles in the tree. */
-function PanelAvatar({ person, size }: { person: Person; size: number }) {
+/** Photo or initials in a circle with the person's side colour, like the circles in the tree; softer with a dove if they have passed away. */
+function PanelAvatar({ person, size, deceasedLabel }: { person: Person; size: number; deceasedLabel: string }) {
   const t = tone[person.side];
+  const soft = person.deceased ? DECEASED_FILTER : undefined;
   return (
-    <span
-      aria-hidden
-      style={{ width: size, height: size, background: t.bg, borderColor: t.border, color: t.text, fontSize: size * 0.32 }}
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 font-display font-semibold ${person.name ? "" : "border-dashed"}`}
-    >
-      {person.photo ? <img src={person.photo} alt="" className="h-full w-full object-cover" draggable={false} /> : initials(person)}
+    <span aria-hidden className="relative flex shrink-0">
+      <span
+        style={{ width: size, height: size, background: t.bg, borderColor: t.border, color: t.text, fontSize: size * 0.32 }}
+        className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 font-display font-semibold ${person.name ? "" : "border-dashed"}`}
+      >
+        {person.photo ? (
+          <img src={person.photo} alt="" className="h-full w-full object-cover" style={{ filter: soft }} draggable={false} />
+        ) : (
+          <span style={{ filter: soft, opacity: person.deceased ? 0.75 : undefined }}>{initials(person)}</span>
+        )}
+      </span>
+      {/* Inside the hidden avatar: the line under the name says it for screen readers. */}
+      {person.deceased && <DoveBadge label={deceasedLabel} size={Math.max(16, Math.round(size * 0.36))} className="-right-1 -top-1" />}
     </span>
   );
 }
