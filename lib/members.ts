@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, lte, sql } from "drizzle-orm";
+import { and, count, eq, gt, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "@/db";
 import { hashToken, isExpired } from "./invites";
@@ -161,4 +161,13 @@ export function uniqueViolation(error: unknown): string | null {
     }
   }
   return null;
+}
+
+/** Open tree invitations for this account, for the badge on "Shared trees". */
+export async function countTreeInvites(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(treeInvite)
+    .where(and(eq(treeInvite.inviteeId, userId), eq(treeInvite.kind, "user"), gt(treeInvite.expiresAt, new Date())));
+  return row?.n ?? 0;
 }

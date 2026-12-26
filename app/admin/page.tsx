@@ -1,11 +1,9 @@
-import { barLink, TopBar } from "@/components/brand/TopBar";
 import { desc } from "drizzle-orm";
-import Link from "next/link";
-import { LogoutButton } from "@/components/auth/forms";
-import { LangSwitch } from "@/components/LangSwitch";
+import { AppHeader } from "@/components/nav/AppHeader";
 import { db, schema } from "@/db";
 import { dictionaries } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
+import { navCounts } from "@/lib/nav";
 import { requireAdmin } from "@/lib/session";
 import { isBlocked } from "@/lib/access";
 import { setBlocked } from "./actions";
@@ -14,7 +12,7 @@ export default async function AdminPage() {
   const admin = await requireAdmin();
   const lang = await getLang();
   const ui = dictionaries[lang].ui;
-  const users = await db.select().from(schema.user).orderBy(desc(schema.user.createdAt));
+  const [users, counts] = await Promise.all([db.select().from(schema.user).orderBy(desc(schema.user.createdAt)), navCounts(admin.id)]);
   const others = users.filter((u) => u.id !== admin.id);
   const groups = [
     { title: ui.adminActive, blocked: false, action: { blocked: "true", label: ui.block } },
@@ -24,13 +22,7 @@ export default async function AdminPage() {
 
   return (
     <>
-    <TopBar>
-      <LangSwitch lang={lang} label={ui.language} />
-      <Link href="/friends" className={barLink}>
-        {ui.friends}
-      </Link>
-      <LogoutButton label={ui.logout} className={barLink} />
-    </TopBar>
+    <AppHeader lang={lang} active="admin" counts={counts} admin viewerName={admin.name} />
     <main className="mx-auto w-full max-w-2xl px-4 py-8">
       <h1 className="mb-6 font-display text-3xl text-forest">{ui.adminTitle}</h1>
       {groups.map((g) => {

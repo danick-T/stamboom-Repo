@@ -3,10 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { TreeApp } from "@/components/tree/TreeApp";
 import { canViewRole, isAdmin } from "@/lib/access";
-import { countIncoming } from "@/lib/friends";
 import { dictionaries } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
 import { roleInTreeOf } from "@/lib/membership";
+import { navCounts } from "@/lib/nav";
 import { requireUser } from "@/lib/session";
 import { getTreeByOwner, loadPeople } from "@/lib/trees";
 import { cleanId } from "@/lib/validate";
@@ -32,7 +32,7 @@ export default async function FriendTree({ params }: PageProps<"/tree/[userId]">
       </AuthShell>
     );
   }
-  const [people, requests] = await Promise.all([loadPeople(tree), countIncoming(user.id)]);
+  const [people, counts] = await Promise.all([loadPeople(tree), navCounts(user.id)]);
   // A linked member starts in the middle of the tree, as themselves.
   const me = people.find((p) => p.account?.userId === user.id);
   return (
@@ -43,7 +43,7 @@ export default async function FriendTree({ params }: PageProps<"/tree/[userId]">
       startId={me?.id}
       admin={isAdmin(user)}
       role={role}
-      requests={requests}
+      counts={counts}
       viewerName={user.name}
     />
   );

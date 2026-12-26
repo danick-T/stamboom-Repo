@@ -126,9 +126,15 @@ Without `DATABASE_URL`, a local database is used. Without `GMAIL_USER`/`GMAIL_AP
 
 `npm test` checks the relations, adding relatives, the sides, input checks, the translations, the tree layout and the access rules.
 
+### Navigation
+
+The top bar has **Mon arbre** (`/`, your tree), **Membres de la famille** (`/family`: everyone in your tree, with a search and filters for mom's and dad's side; click someone to open them in the tree), **Amis** (`/friends`) and **Arbres partagés** (`/shared`: other people's trees you are in, and invitations to accept). The badges count friend requests and tree invitations. The name search in the bar only shows on a tree. Admins see **Gérer les comptes** and **Amis**.
+
+The tree has three views: **Arbre illustré** (a drawn tree, as in `docs/style7.png`; more than three aunts/uncles or brothers/sisters on one side go under "+N"), **Vue centrée** and **Arbre complet**. The site remembers the last one you used.
+
 ### Add a name or a person
 
-On the site: click a person → **Modifier**, or use **+ Ajouter quelqu'un**. The relation and the side (mom/dad) are worked out automatically. Missing people in between (for an aunt: the grandparents) are added as "Nom inconnu".
+On the site: click a person → **Modifier**, or use **+ Ajouter quelqu'un** (top right of the tree). The relation and the side (mom/dad) are worked out automatically. Missing people in between (for an aunt: the grandparents) are added as "Nom inconnu".
 
 Photos are made small in the browser (max 480 px) and kept in the database. Only the owner of the tree and their friends can open them.
 
@@ -145,11 +151,11 @@ Every account has a unique username (3 to 30 of a–z, 0–9, `_` and `.`, store
 A relative can join your tree **as the person they are in it**. Open the person and choose **Inviter dans l'arbre**:
 
 - **Lien**: a link to send (WhatsApp, mail…). It works once and for 14 days. Whoever opens it logs in or makes an account and confirms "Oui, c'est moi". Only a scrambled copy (hash) of the link is stored.
-- **Nom d'utilisateur**: search the account; they get an email and accept on **Amis**.
+- **Nom d'utilisateur**: search the account; they get an email and accept on **Arbres partagés**.
 
 A linked person shows the account's **profile picture** (or initials when there is none) and its profile info (age, school, town, a few words). The name you gave stays. The photo you chose is kept and comes back if you unlink the account.
 
-Rights: everyone starts with **Lecture** (view). You can give **Modification** (edit): they may then add and change people and photos, but only you delete people, send invitations, change rights or unlink accounts. Members find your tree under **Amis → Arbres dont je fais partie**, where they can also leave it.
+Rights: everyone starts with **Lecture** (view). You can give **Modification** (edit): they may then add and change people and photos, but only you delete people, send invitations, change rights or unlink accounts. Members find your tree under **Arbres partagés**, where they can also leave it.
 
 ### Profile
 
