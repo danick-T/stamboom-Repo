@@ -229,6 +229,12 @@ export type Dictionary = {
     unlinkConfirm: string;
     deleteLinkedWarning: string;
     photoFromProfile: string;
+    panelCollapse: string;
+    panelExpand: string;
+    accountMenu: string;
+    aboutShort: string;
+    addRelativeTitle: string;
+    residence: string;
     skipTree: string;
     skipTreeHint: string;
     createTree: string;

@@ -58,7 +58,9 @@ export function Wordmark({ size = 36, tone = "dark", sub }: { size?: number; ton
     <span className="flex min-w-0 items-center gap-2.5">
       <Logo size={size} />
       <span className="min-w-0">
-        <span className={`block truncate font-display text-xl font-semibold leading-tight tracking-tight sm:text-2xl ${tone === "dark" ? "text-cream" : "text-forest"}`}>
+        <span
+          className={`block truncate font-display font-semibold leading-tight tracking-tight ${size <= 32 ? "text-lg" : "text-xl sm:text-2xl"} ${tone === "dark" ? "text-cream" : "text-forest"}`}
+        >
           {APP_NAME}
         </span>
         {sub && <span className={`block truncate text-xs ${tone === "dark" ? "text-leaf-light" : "text-muted"}`}>{sub}</span>}

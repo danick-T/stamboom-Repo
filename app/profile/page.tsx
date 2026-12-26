@@ -56,7 +56,7 @@ export default async function ProfilePage(props: PageProps<"/profile">) {
   return (
     <>
       <TopBar>
-        <LangSwitch lang={lang} label={d.ui.language} tone="dark" />
+        <LangSwitch lang={lang} label={d.ui.language} />
         <Link href={canOwnTree(me) ? "/" : "/admin"} className={barLink}>
           ← {canOwnTree(me) ? d.ui.myTree : d.ui.admin}
         </Link>
