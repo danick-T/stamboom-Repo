@@ -3,6 +3,19 @@ import type { Side } from "@/lib/types";
 
 const soft: Record<Side, string> = { mom: "bg-mom-soft text-mom", dad: "bg-dad-soft text-dad", self: "bg-self-soft text-self" };
 
+/** Tiny leaf-green dot with a white ring: this person is linked to an account. */
+export function AccountDot({ label, size = 12, className = "" }: { label: string; size?: number; className?: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      style={{ width: size, height: size }}
+      className={`absolute rounded-full border-2 border-white bg-leaf shadow-sm ${className}`}
+    />
+  );
+}
+
 /** A round photo, or the first letter of the name. */
 export function Avatar({ photo, name, side, size }: { photo?: string; name: string | null; side: Side; size: number }) {
   const style = { width: size, height: size, fontSize: size * 0.42 };

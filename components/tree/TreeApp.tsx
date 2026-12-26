@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LogoutButton } from "@/components/auth/forms";
 import { Wordmark } from "@/components/brand/Logo";
 import { LangSwitch } from "@/components/LangSwitch";
+import { canEditRole, canManageRole, type TreeRole } from "@/lib/access";
 import { buildFamily, computeRelations, displayName, findPath, personPath } from "@/lib/family";
 import { dictionaries, shortLabel } from "@/lib/i18n";
 import { CARD_H, CARD_W, layoutFamily, type SideFilter } from "@/lib/layout";
@@ -14,6 +15,7 @@ import type { Lang, Person } from "@/lib/types";
 import { AddDialog, type AddStart } from "./AddDialog";
 import { EditDialog } from "./EditDialog";
 import { FocusView } from "./FocusView";
+import { InviteDialog } from "./InviteDialog";
 import { edgeTypes } from "./edges";
 import { nodeTypes, type PersonData } from "./nodes";
 import { PersonPanel } from "./PersonPanel";
@@ -23,9 +25,11 @@ type Props = {
   lang: Lang;
   people: Person[];
   rootId: string;
+  /** Who the focused view starts on (a linked member: themselves); the root when left out. */
+  startId?: string;
   admin: boolean;
-  /** Your own tree: you can add and change people. */
-  editable: boolean;
+  /** What you are to this tree: owner, linked editor or viewer, or a friend of the owner. */
+  role: TreeRole;
   /** Open friend requests, for the badge. */
   requests: number;
 };
@@ -38,7 +42,10 @@ export function TreeApp(props: Props) {
   );
 }
 
-function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
+function Tree({ lang, people, rootId, startId, admin, role, requests }: Props) {
+  // Owner and editors add and change people; only the owner deletes, invites and manages accounts.
+  const editable = canEditRole(role);
+  const manage = canManageRole(role);
   const d = dictionaries[lang];
   const ui = d.ui;
   const flow = useReactFlow();
@@ -48,9 +55,10 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState<AddStart | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [inviting, setInviting] = useState<string | null>(null);
   const [hideStart, setHideStart] = useState(false);
   const [view, setView] = useState<"focus" | "full">("focus");
-  const [focusWanted, setFocusWanted] = useState(rootId);
+  const [focusWanted, setFocusWanted] = useState(startId ?? rootId);
   // The person in the middle may have been deleted: then back to the root.
   const focusId = family.byId.has(focusWanted) ? focusWanted : rootId;
   const root = family.byId.get(rootId)!;
@@ -74,12 +82,14 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
         draggable: false,
         data: {
           label: displayName(person) ?? ui.unknownName,
-          sub: shortLabel(d, relations.get(p.id) ?? [], person.gender),
+          // Relations are seen from the owner: for anyone else the root is "Owner", not "Me".
+          sub: p.id === rootId && role !== "owner" ? ui.owner : shortLabel(d, relations.get(p.id) ?? [], person.gender),
           side: person.side,
           photo: person.photo,
           initial: person.name,
           placeholder: !person.name,
           root: p.id === rootId,
+          account: person.account ? ui.hasAccount : undefined,
           state,
         },
       };
@@ -93,7 +103,7 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
       data: {},
     }));
     return [...people, ...unions];
-  }, [layout, family, relations, selected, path, rootId, d, ui.unknownName]);
+  }, [layout, family, relations, selected, path, rootId, d, ui.unknownName, ui.hasAccount, ui.owner, role]);
 
   const edges = useMemo<Edge[]>(() => {
     const lit = new Set(path?.edges ?? []);
@@ -200,7 +210,11 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
             sub={
               <>
                 {ui.treeOf(rootName)}
-                {!editable && <span className="ml-2 rounded-full bg-leaf-light px-2 py-0.5 text-[11px] font-semibold text-forest">{ui.readOnly}</span>}
+                {role !== "owner" && (
+                  <span className="ml-2 rounded-full bg-leaf-light px-2 py-0.5 text-[11px] font-semibold text-forest">
+                    {role === "editor" ? ui.canEditBadge : ui.readOnly}
+                  </span>
+                )}
               </>
             }
           />
@@ -230,7 +244,7 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
         </div>
         <div className="flex items-center gap-3">
           <LangSwitch lang={lang} label={ui.language} tone="dark" />
-          {!editable && !admin && (
+          {role !== "owner" && !admin && (
             <Link href="/" className="text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline">
               {ui.myTree}
             </Link>
@@ -261,6 +275,7 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
             relations={relations}
             focusId={focusId}
             editable={editable}
+            ownTree={role === "owner"}
             onFocus={select}
             onOpen={() => setSelected(focusId)}
             onAdd={(kind) => setAdding({ kind, targetId: focusId })}
@@ -307,7 +322,7 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
           }}
         />
 
-        {editable && !hideStart && root.parents.length < 2 && (
+        {manage && !hideStart && root.parents.length < 2 && (
           <div className="absolute bottom-4 left-1/2 z-10 w-[min(92vw,26rem)] -translate-x-1/2 rounded-3xl border border-line bg-card p-5 shadow-xl">
             <button type="button" onClick={() => setHideStart(true)} aria-label={ui.close} className="absolute right-3 top-3 rounded-full p-1.5 text-muted hover:bg-paper">
               ✕
@@ -339,6 +354,8 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
             onClose={() => setSelected(null)}
             onEdit={editable ? () => setEditing(selected) : undefined}
             onAdd={editable ? (kind) => setAdding({ kind, targetId: selected }) : undefined}
+            manage={manage}
+            onInvite={manage ? () => setInviting(selected) : undefined}
           />
         )}
       </div>
@@ -363,11 +380,22 @@ function Tree({ lang, people, rootId, admin, editable, requests }: Props) {
           lang={lang}
           family={family}
           person={family.byId.get(editing)!}
+          manage={manage}
           onClose={() => setEditing(null)}
           onDeleted={() => {
             setEditing(null);
             setSelected(null);
           }}
+        />
+      )}
+      {inviting && family.byId.get(inviting) && (
+        <InviteDialog
+          key={inviting}
+          lang={lang}
+          personId={inviting}
+          personName={displayName(family.byId.get(inviting)!) ?? ui.unknownName}
+          ownerName={root.account?.fullName ?? rootName}
+          onClose={() => setInviting(null)}
         />
       )}
     </div>

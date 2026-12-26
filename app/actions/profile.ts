@@ -2,11 +2,13 @@
 
 import { APIError } from "better-auth/api";
 import { and, eq, ne } from "drizzle-orm";
+import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { db, schema } from "@/db";
 import { auth } from "@/lib/auth";
-import { cleanPersonName, cleanUsername, fullName } from "@/lib/profile";
-import { requireAccount } from "@/lib/session";
+import { cleanAbout, cleanPersonName, cleanUsername, fullName, type AboutField } from "@/lib/profile";
+import { requireAccount, requireUser } from "@/lib/session";
+import { cleanPhoto } from "@/lib/validate";
 
 export type ProfileResult = { ok: true } | { ok: false; error: "firstName" | "lastName" | "username" | "taken" | "generic" };
 
@@ -37,5 +39,56 @@ export async function saveProfile(input: { username: unknown; firstName: unknown
     console.error("saveProfile failed", e);
     return { ok: false, error: "generic" };
   }
+  return { ok: true };
+}
+
+export type AboutResult = { ok: true } | { ok: false; error: AboutField | "generic" };
+
+/** The optional "about me": birth date, school, city and a short bio. Empty fields are cleared. */
+export async function saveAbout(input: unknown): Promise<AboutResult> {
+  const me = await requireUser();
+  const about = cleanAbout(input);
+  if (!about.ok) return { ok: false, error: about.field };
+  try {
+    await db.update(schema.user).set({ ...about.value, updatedAt: new Date() }).where(eq(schema.user.id, me.id));
+  } catch (e) {
+    console.error("saveAbout failed", e);
+    return { ok: false, error: "generic" };
+  }
+  refresh();
+  return { ok: true };
+}
+
+export type PhotoResult = { ok: true; version: number } | { ok: false; error: "photo" | "generic" };
+
+/** Set your own profile picture (a small JPEG/PNG/WebP data URL, checked byte by byte). */
+export async function setProfilePhoto(dataUrl: unknown): Promise<PhotoResult> {
+  const me = await requireUser();
+  const photo = cleanPhoto(dataUrl);
+  if (!photo) return { ok: false, error: "photo" };
+  const updatedAt = new Date();
+  try {
+    await db
+      .insert(schema.profilePhoto)
+      .values({ userId: me.id, mime: photo.mime, data: photo.data, updatedAt })
+      .onConflictDoUpdate({ target: schema.profilePhoto.userId, set: { mime: photo.mime, data: photo.data, updatedAt } });
+  } catch (e) {
+    console.error("setProfilePhoto failed", e);
+    return { ok: false, error: "generic" };
+  }
+  refresh();
+  return { ok: true, version: updatedAt.getTime() };
+}
+
+/** Remove your profile picture: the trees show your initials again. */
+export async function removeProfilePhoto(): Promise<{ ok: true } | { ok: false; error: "generic" }> {
+  const me = await requireUser();
+  try {
+    await db.delete(schema.profilePhoto).where(eq(schema.profilePhoto.userId, me.id));
+  } catch (e) {
+    console.error("removeProfilePhoto failed", e);
+    return { ok: false, error: "generic" };
+  }
+  refresh();
   return { ok: true };
 }

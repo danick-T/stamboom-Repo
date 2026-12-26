@@ -25,8 +25,29 @@ export type Person = {
   uncertain?: boolean;
   /** A few lines about this person. */
   description?: string;
-  /** Address of the photo, when there is one. */
+  /**
+   * Address of the photo, when there is one. For a person linked to an account
+   * this is the account's profile picture (or nothing → initials).
+   */
   photo?: string;
+  /** For a linked person: the photo the tree's owner chose (kept for after an unlink). */
+  ownPhoto?: string;
+  /** The account linked to this person (a tree member, or the owner on the root). */
+  account?: PersonAccount;
+};
+
+/** Profile of the account linked to a person, as others may see it (age, never the birth date). */
+export type PersonAccount = {
+  userId: string;
+  username: string | null;
+  /** First and last name of the account. */
+  fullName: string;
+  age?: number;
+  school?: string;
+  city?: string;
+  bio?: string;
+  /** "owner" for the tree's owner on the root person; otherwise the member's rights. */
+  role: "owner" | "viewer" | "editor";
 };
 
 export type RelationKey =

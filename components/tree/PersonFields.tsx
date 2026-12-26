@@ -109,7 +109,19 @@ export function PersonFields({ d, form, onChange, canBeUnknown = true }: { d: Di
 /** What happens to the photo when saving. */
 export type PhotoChange = { set: string } | "remove" | null;
 
-export function PhotoPicker({ d, current, change, onChange }: { d: Dictionary; current?: string; change: PhotoChange; onChange: (c: PhotoChange) => void }) {
+export function PhotoPicker({
+  d,
+  current,
+  change,
+  onChange,
+  label,
+}: {
+  d: Dictionary;
+  current?: string;
+  change: PhotoChange;
+  onChange: (c: PhotoChange) => void;
+  label?: string;
+}) {
   const ui = d.ui;
   const id = useId();
   const file = useRef<HTMLInputElement>(null);
@@ -117,7 +129,7 @@ export function PhotoPicker({ d, current, change, onChange }: { d: Dictionary; c
   const shown = change === "remove" ? undefined : change ? change.set : current;
   return (
     <div className="mb-4">
-      <span className="mb-1.5 block text-sm font-medium">{ui.photo}</span>
+      <span className="mb-1.5 block text-sm font-medium">{label ?? ui.photo}</span>
       <div className="flex items-center gap-3">
         {shown ? (
           <img src={shown} alt="" className="h-16 w-16 rounded-full object-cover" />

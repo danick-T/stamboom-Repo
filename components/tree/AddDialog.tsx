@@ -72,7 +72,8 @@ export function AddDialog({ lang, family, relations, start, onClose, onAdded }: 
   const request: AddRequest | null = kind
     ? {
         kind,
-        targetId: target?.id,
+        // Always a person, so the server knows which tree (an editor may work in someone else's).
+        targetId: target?.id ?? root.id,
         side,
         viaId: viaId || undefined,
         otherParentId: chosenOther || null,

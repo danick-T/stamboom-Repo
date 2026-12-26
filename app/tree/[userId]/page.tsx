@@ -2,21 +2,23 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { TreeApp } from "@/components/tree/TreeApp";
-import { canViewTree, isAdmin } from "@/lib/access";
+import { canViewRole, isAdmin } from "@/lib/access";
 import { countIncoming } from "@/lib/friends";
 import { dictionaries } from "@/lib/i18n";
 import { getLang } from "@/lib/i18n/server";
+import { roleInTreeOf } from "@/lib/membership";
 import { requireUser } from "@/lib/session";
-import { areFriends, getTreeByOwner, loadPeople } from "@/lib/trees";
+import { getTreeByOwner, loadPeople } from "@/lib/trees";
 import { cleanId } from "@/lib/validate";
 
-/** A friend's tree, to look at only. */
+/** Someone else's tree: a friend's (to look at) or one you are linked in (to look at, or to edit as an editor). */
 export default async function FriendTree({ params }: PageProps<"/tree/[userId]">) {
   const user = await requireUser();
   const ownerId = cleanId((await params).userId);
   if (!ownerId) notFound();
   if (ownerId === user.id) redirect("/");
-  if (!canViewTree(user.id, ownerId, await areFriends(user.id, ownerId))) notFound();
+  const { role } = await roleInTreeOf(user.id, ownerId);
+  if (!role || !canViewRole(role)) notFound();
   const lang = await getLang();
   const tree = await getTreeByOwner(ownerId);
   if (!tree) {
@@ -31,5 +33,17 @@ export default async function FriendTree({ params }: PageProps<"/tree/[userId]">
     );
   }
   const [people, requests] = await Promise.all([loadPeople(tree), countIncoming(user.id)]);
-  return <TreeApp lang={lang} people={people} rootId={tree.rootPersonId} admin={isAdmin(user)} editable={false} requests={requests} />;
+  // A linked member starts in the middle of the tree, as themselves.
+  const me = people.find((p) => p.account?.userId === user.id);
+  return (
+    <TreeApp
+      lang={lang}
+      people={people}
+      rootId={tree.rootPersonId}
+      startId={me?.id}
+      admin={isAdmin(user)}
+      role={role}
+      requests={requests}
+    />
+  );
 }

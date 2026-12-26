@@ -13,6 +13,8 @@ type Props = {
   relations: Map<string, Relation[]>;
   focusId: string;
   editable: boolean;
+  /** The viewer owns this tree (the root is "Me"); otherwise the root is shown as the owner. */
+  ownTree: boolean;
   onFocus: (id: string) => void;
   onOpen: () => void;
   onAdd: (kind: "parent" | "child") => void;
@@ -27,7 +29,7 @@ const tone: Record<Side, { bg: string; border: string; text: string }> = {
 };
 
 /** One person large in the middle, their close family around them (see docs/style*.png). */
-export function FocusView({ lang, family, relations, focusId, editable, onFocus, onOpen, onAdd }: Props) {
+export function FocusView({ lang, family, relations, focusId, editable, ownTree, onFocus, onOpen, onAdd }: Props) {
   const d = dictionaries[lang];
   const ui = d.ui;
   const wrap = useRef<HTMLDivElement>(null);
@@ -83,7 +85,9 @@ export function FocusView({ lang, family, relations, focusId, editable, onFocus,
   const relation = shortLabel(d, rels, center.gender);
   const pill =
     focusId === family.rootId
-      ? `${relation} · ${ui.owner}`
+      ? ownTree
+        ? `${relation} · ${ui.owner}`
+        : ui.owner
       : center.side === "mom"
         ? `${relation} · ${ui.filterMom}`
         : center.side === "dad"
@@ -142,7 +146,7 @@ export function FocusView({ lang, family, relations, focusId, editable, onFocus,
                     size={p.size}
                     strong={isCenter}
                     faded={p.role === "grandparent"}
-                    label={isCenter ? ui.openDetails : `${name ?? ui.unknownName}${role ? `, ${role}` : ""}`}
+                    label={`${isCenter ? ui.openDetails : `${name ?? ui.unknownName}${role ? `, ${role}` : ""}`}${person.account ? `, ${ui.hasAccount}` : ""}`}
                     onClick={() => (isCenter ? onOpen() : onFocus(p.id))}
                   />
                   {!isCenter && (
@@ -193,6 +197,9 @@ export function FocusView({ lang, family, relations, focusId, editable, onFocus,
 }
 
 function Circle({ person, size, strong, faded, label, onClick }: { person: Person; size: number; strong: boolean; faded: boolean; label: string; onClick: () => void }) {
+  // The account mark sits on the circle's edge, at the bottom right (45°).
+  const dot = Math.max(12, Math.round(size * 0.16));
+  const edge = (size / 2) * Math.SQRT1_2;
   const t = tone[person.side];
   const style: CSSProperties = {
     width: size,
@@ -210,8 +217,17 @@ function Circle({ person, size, strong, faded, label, onClick }: { person: Perso
     boxShadow: strong ? "0 12px 30px -16px rgba(60,40,20,0.45)" : undefined,
   };
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} style={style} className="absolute flex items-center justify-center overflow-hidden rounded-full font-display font-semibold hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-glow">
-      {person.photo ? <img src={person.photo} alt="" className="h-full w-full object-cover" draggable={false} /> : initials(person)}
-    </button>
+    <>
+      <button type="button" onClick={onClick} aria-label={label} title={label} style={style} className="absolute flex items-center justify-center overflow-hidden rounded-full font-display font-semibold hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-glow">
+        {person.photo ? <img src={person.photo} alt="" className="h-full w-full object-cover" draggable={false} /> : initials(person)}
+      </button>
+      {person.account && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute rounded-full border-2 border-white bg-leaf shadow-sm"
+          style={{ width: dot, height: dot, left: edge - dot / 2, top: edge - dot / 2, opacity: faded ? 0.8 : 1, transition: `left ${MOVE}, top ${MOVE}, width ${MOVE}, height ${MOVE}` }}
+        />
+      )}
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { bigint, boolean, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 // Tables used by Better Auth. The JS keys must match Better Auth's field names.
 
@@ -23,6 +23,11 @@ export const user = pgTable("user", {
   username: text("username").unique(),
   firstName: text("first_name"),
   lastName: text("last_name"),
+  // Optional "about me" (never asked at sign-up). Others only ever see the age, not the date.
+  birthDate: date("birth_date", { mode: "string" }),
+  school: text("school"),
+  city: text("city"),
+  bio: text("bio"),
 });
 
 export const session = pgTable(
@@ -181,4 +186,70 @@ export const friendship = pgTable(
     uniqueIndex("friendship_pair_idx").on(t.requesterId, t.addresseeId),
     index("friendship_addressee_idx").on(t.addresseeId),
   ],
+);
+
+/** An account's own profile picture (small, like person photos). */
+export const profilePhoto = pgTable("profile_photo", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  data: text("data").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * An account linked to a person in someone's tree. The account sees the tree;
+ * "editor" may also change it. The owner is linked to the root without a row.
+ */
+export const treeMember = pgTable(
+  "tree_member",
+  {
+    id: text("id").primaryKey(),
+    treeId: text("tree_id")
+      .notNull()
+      .references(() => tree.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    personId: text("person_id")
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    /** "viewer" or "editor". */
+    role: text("role").notNull().default("viewer"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("tree_member_tree_user_idx").on(t.treeId, t.userId),
+    uniqueIndex("tree_member_person_idx").on(t.personId),
+    index("tree_member_user_idx").on(t.userId),
+  ],
+);
+
+/**
+ * An open invitation to become a person in a tree: a link (only the hash of
+ * its secret is stored) or an invite to one account. Deleted once used,
+ * declined or revoked. At most one per person.
+ */
+export const treeInvite = pgTable(
+  "tree_invite",
+  {
+    id: text("id").primaryKey(),
+    treeId: text("tree_id")
+      .notNull()
+      .references(() => tree.id, { onDelete: "cascade" }),
+    personId: text("person_id")
+      .notNull()
+      .references(() => person.id, { onDelete: "cascade" }),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** "link" or "user". */
+    kind: text("kind").notNull(),
+    tokenHash: text("token_hash").unique(),
+    inviteeId: text("invitee_id").references(() => user.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("tree_invite_person_idx").on(t.personId), index("tree_invite_invitee_idx").on(t.inviteeId)],
 );
