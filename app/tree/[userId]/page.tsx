@@ -44,6 +44,7 @@ export default async function FriendTree({ params }: PageProps<"/tree/[userId]">
       admin={isAdmin(user)}
       role={role}
       requests={requests}
+      viewerName={user.name}
     />
   );
 }

@@ -3,7 +3,7 @@
 import "@xyflow/react/dist/style.css";
 import { Background, Controls, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node } from "@xyflow/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { LogoutButton } from "@/components/auth/forms";
 import { Wordmark } from "@/components/brand/Logo";
 import { LangSwitch } from "@/components/LangSwitch";
@@ -18,7 +18,7 @@ import { FocusView } from "./FocusView";
 import { InviteDialog } from "./InviteDialog";
 import { edgeTypes } from "./edges";
 import { nodeTypes, type PersonData } from "./nodes";
-import { PersonPanel } from "./PersonPanel";
+import { PersonPanel, setPanelFolded } from "./PersonPanel";
 import { SearchBox } from "./SearchBox";
 
 type Props = {
@@ -32,6 +32,8 @@ type Props = {
   role: TreeRole;
   /** Open friend requests, for the badge. */
   requests: number;
+  /** The signed-in user's name, for the initials on the account menu. */
+  viewerName: string;
 };
 
 export function TreeApp(props: Props) {
@@ -42,7 +44,7 @@ export function TreeApp(props: Props) {
   );
 }
 
-function Tree({ lang, people, rootId, startId, admin, role, requests }: Props) {
+function Tree({ lang, people, rootId, startId, admin, role, requests, viewerName }: Props) {
   // Owner and editors add and change people; only the owner deletes, invites and manages accounts.
   const editable = canEditRole(role);
   const manage = canManageRole(role);
@@ -146,7 +148,8 @@ function Tree({ lang, people, rootId, startId, admin, role, requests }: Props) {
         duration: 600,
         maxZoom: 0.9,
         minZoom: 0.2,
-        padding: wide ? { top: 0.15, bottom: 0.15, left: 0.1, right: "360px" } : { top: 0.1, bottom: "60%", left: 0.08, right: 0.08 },
+        // On a wide screen the person column sits next to the tree, not over it.
+        padding: wide ? { top: 0.15, bottom: 0.15, left: 0.1, right: 0.1 } : { top: 0.1, bottom: "60%", left: 0.08, right: 0.08 },
       });
     },
     [layout, flow, path],
@@ -195,6 +198,9 @@ function Tree({ lang, people, rootId, startId, admin, role, requests }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the filter changes
   }, [filter]);
 
+  // Who the column on the right shows.
+  const panelId = view === "full" && selected ? selected : focusId;
+
   const filters: [SideFilter, string][] = [
     ["all", ui.filterAll],
     ["mom", ui.filterMom],
@@ -203,71 +209,54 @@ function Tree({ lang, people, rootId, startId, admin, role, requests }: Props) {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="z-20 flex flex-wrap items-center gap-x-4 gap-y-2 bg-forest px-3 py-2.5 text-cream shadow-[0_6px_20px_-12px_rgba(15,69,55,0.8)] sm:px-5">
-        <Link href="/" className="mr-auto min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-peach">
-          <Wordmark
-            size={38}
-            sub={
-              <>
-                {ui.treeOf(rootName)}
-                {role !== "owner" && (
-                  <span className="ml-2 rounded-full bg-leaf-light px-2 py-0.5 text-[11px] font-semibold text-forest">
-                    {role === "editor" ? ui.canEditBadge : ui.readOnly}
-                  </span>
-                )}
-              </>
-            }
-          />
-        </Link>
-        <div className="order-last flex w-full flex-wrap items-center gap-2 md:order-none md:w-auto">
-          <SearchBox lang={lang} people={family.people} onPick={select} />
-          {editable && (
-            <button type="button" onClick={() => setAdding({})} className="rounded-xl bg-peach px-3 py-2 text-sm font-semibold text-forest shadow-sm hover:brightness-105">
-              + {ui.addMember}
-            </button>
-          )}
-          {view === "full" && (
-          <div role="group" className="flex overflow-hidden rounded-xl border border-white/15 bg-white/5 text-sm">
-            {filters.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-                className={`px-3 py-2 transition ${filter === value ? "bg-leaf-light font-semibold text-forest" : "text-cream/85 hover:bg-white/10"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      <header className="relative z-30 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-card px-3 py-2 sm:px-4">
+        <div className="mr-auto flex min-w-0 items-center gap-2.5 md:mr-0">
+          <Link href="/" className="min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-glow">
+            <Wordmark size={30} tone="light" />
+          </Link>
+          {role !== "owner" && (
+            <span className="shrink-0 rounded-full bg-leaf-soft px-2.5 py-0.5 text-[11px] font-semibold text-forest">
+              {role === "editor" ? ui.canEditBadge : ui.readOnly}
+            </span>
           )}
         </div>
-        <div className="flex items-center gap-3">
-          <LangSwitch lang={lang} label={ui.language} tone="dark" />
-          {role !== "owner" && !admin && (
-            <Link href="/" className="text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline">
-              {ui.myTree}
-            </Link>
+        <div className="order-last flex w-full min-w-0 items-center gap-2 md:order-none md:mx-auto md:w-auto">
+          <SearchBox lang={lang} people={family.people} onPick={select} />
+          {view === "full" && (
+            <div role="group" className="flex shrink-0 gap-1.5 overflow-x-auto">
+              {filters.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                  className={`shrink-0 rounded-full border px-3 py-1 text-[13px] font-medium transition ${filter === value ? "border-forest bg-forest text-cream" : "border-line bg-card text-ink hover:bg-paper"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
-          <Link href="/friends" className="relative text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline">
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <LangSwitch lang={lang} label={ui.language} />
+          <Link href="/friends" className="hidden items-center rounded-full border border-line bg-card px-3 py-1 text-[13px] font-medium text-ink hover:bg-paper sm:flex">
             {ui.friends}
-            {requests > 0 && (
-              <span className="ml-1 rounded-full bg-peach px-1.5 py-0.5 text-[11px] font-semibold text-forest">{requests}</span>
-            )}
+            {requests > 0 && <span className="ml-1.5 rounded-full bg-peach px-1.5 text-[11px] font-semibold text-forest">{requests}</span>}
           </Link>
-          {admin && (
-            <Link href="/admin" className="text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline">
-              {ui.admin}
-            </Link>
+          {editable && (
+            <button type="button" onClick={() => setAdding({})} className="flex items-center gap-1 rounded-full bg-peach px-3 py-1 text-[13px] font-semibold text-forest shadow-sm hover:brightness-105">
+              <span aria-hidden className="text-base leading-none">+</span>
+              <span className="hidden lg:inline">{ui.addMember}</span>
+              <span className="sr-only lg:hidden">{ui.addMember}</span>
+            </button>
           )}
-          <Link href="/profile" className="text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline">
-            {ui.profileLink}
-          </Link>
-          <LogoutButton label={ui.logout} className="text-sm text-cream/85 underline-offset-2 hover:text-cream hover:underline" />
+          <AccountMenu ui={ui} name={viewerName} requests={requests} myTree={role !== "owner" && !admin} admin={admin} />
         </div>
       </header>
 
-      <div className="relative flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1">
+      <div className="relative min-w-0 flex-1 overflow-hidden">
         {view === "focus" ? (
           <FocusView
             lang={lang}
@@ -277,7 +266,10 @@ function Tree({ lang, people, rootId, startId, admin, role, requests }: Props) {
             editable={editable}
             ownTree={role === "owner"}
             onFocus={select}
-            onOpen={() => setSelected(focusId)}
+            onOpen={() => {
+              setSelected(focusId);
+              setPanelFolded(false);
+            }}
             onAdd={(kind) => setAdding({ kind, targetId: focusId })}
           />
         ) : (
@@ -344,20 +336,23 @@ function Tree({ lang, people, rootId, startId, admin, role, requests }: Props) {
           </div>
         )}
 
-        {selected && (
-          <PersonPanel
-            lang={lang}
-            family={family}
-            relations={relations}
-            id={selected}
-            onPick={select}
-            onClose={() => setSelected(null)}
-            onEdit={editable ? () => setEditing(selected) : undefined}
-            onAdd={editable ? (kind) => setAdding({ kind, targetId: selected }) : undefined}
-            manage={manage}
-            onInvite={manage ? () => setInviting(selected) : undefined}
-          />
-        )}
+      </div>
+
+        {/* Wide screens: always the person in the middle (full tree: the clicked one). Phone: a sheet while one is open. */}
+        <PersonPanel
+          lang={lang}
+          family={family}
+          relations={relations}
+          id={panelId}
+          ownTree={role === "owner"}
+          sheetOpen={selected !== null}
+          onPick={select}
+          onClose={() => setSelected(null)}
+          onEdit={editable ? () => setEditing(panelId) : undefined}
+          onAdd={editable ? (kind) => setAdding({ kind, targetId: panelId }) : undefined}
+          manage={manage}
+          onInvite={manage ? () => setInviting(panelId) : undefined}
+        />
       </div>
 
       {adding && (
@@ -402,8 +397,87 @@ function Tree({ lang, people, rootId, startId, admin, role, requests }: Props) {
   );
 }
 
+type UI = (typeof dictionaries)["fr"]["ui"];
+
+/** Initials button with profile, my tree, admin and log out: keeps the bar to one row. */
+function AccountMenu({ ui, name, requests, myTree, admin }: { ui: UI; name: string; requests: number; myTree: boolean; admin: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target instanceof globalThis.Node && box.current?.contains(e.target))) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const letters =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join("") || "?";
+  const item = "flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-paper";
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={ui.accountMenu}
+        title={name}
+        onClick={() => setOpen((o) => !o)}
+        className="relative flex h-8 w-8 items-center justify-center rounded-full bg-forest font-display text-[13px] font-semibold text-cream hover:bg-forest-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-glow"
+      >
+        {letters}
+        {requests > 0 && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-peach sm:hidden" />}
+      </button>
+      {open && (
+        <div id={menuId} className="absolute right-0 top-full z-40 mt-2 w-56 rounded-2xl border border-line bg-card p-1.5 shadow-lg">
+          <p className="truncate px-3 pb-1.5 pt-1 text-xs text-muted">{name}</p>
+          <Link href="/friends" className={`${item} sm:hidden`}>
+            {ui.friends}
+            {requests > 0 && <span className="ml-auto rounded-full bg-peach px-1.5 text-[11px] font-semibold text-forest">{requests}</span>}
+          </Link>
+          {myTree && (
+            <Link href="/" className={item}>
+              {ui.myTree}
+            </Link>
+          )}
+          <Link href="/profile" className={item}>
+            {ui.profileLink}
+          </Link>
+          {admin && (
+            <Link href="/admin" className={item}>
+              {ui.admin}
+            </Link>
+          )}
+          <div className="my-1 border-t border-line" />
+          <LogoutButton label={ui.logout} className={`${item} text-mom`} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 type ToolbarProps = {
-  ui: (typeof dictionaries)["fr"]["ui"];
+  ui: UI;
   view: "focus" | "full";
   onView: (v: "focus" | "full") => void;
   path: { id: string; name: string }[] | null;

@@ -53,7 +53,7 @@ export default async function FriendsPage() {
   return (
     <>
     <TopBar>
-      <LangSwitch lang={lang} label={ui.language} tone="dark" />
+      <LangSwitch lang={lang} label={ui.language} />
       <Link href={canOwnTree(me) ? "/" : "/admin"} className={barLink}>
         ← {canOwnTree(me) ? ui.myTree : ui.admin}
       </Link>

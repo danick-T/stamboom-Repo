@@ -32,7 +32,7 @@ export function SearchBox({ lang, people, onPick }: { lang: Lang; people: Person
   };
 
   return (
-    <div className="relative min-w-0 flex-1 text-ink md:w-64 md:flex-none">
+    <div className="relative min-w-0 flex-1 text-ink md:w-60 md:flex-none">
       <input
         type="search"
         value={q}
@@ -54,8 +54,12 @@ export function SearchBox({ lang, people, onPick }: { lang: Lang; people: Person
           if (e.key === "Enter" && results[active]) pick(results[active].id);
           if (e.key === "Escape") setOpen(false);
         }}
-        className="w-full rounded-xl border border-line bg-card px-3 py-2 text-base outline-none placeholder:text-muted focus:border-glow focus:ring-2 focus:ring-glow/30 md:text-sm"
+        className="w-full rounded-full border border-line bg-paper py-1.5 pl-4 pr-9 text-base outline-none placeholder:text-muted focus:border-glow focus:bg-card focus:ring-2 focus:ring-glow/30 md:text-[13px] [&::-webkit-search-cancel-button]:hidden"
       />
+      <svg aria-hidden width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted">
+        <circle cx="7" cy="7" r="4.5" />
+        <path d="m10.5 10.5 3.5 3.5" />
+      </svg>
       {open && q.trim() && (
         <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-line bg-card shadow-lg">
           {results.length === 0 && <li className="px-3 py-2 text-sm text-muted">{ui.noResults}</li>}

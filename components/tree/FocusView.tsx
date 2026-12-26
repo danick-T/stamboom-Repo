@@ -5,6 +5,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { displayName, type Family, initials } from "@/lib/family";
 import { focusGroups, focusLayout, type FocusRole, LABEL_W } from "@/lib/focus";
 import { dictionaries, shortLabel } from "@/lib/i18n";
+import type { Dictionary } from "@/lib/i18n/types";
 import type { Lang, Person, Relation, Side } from "@/lib/types";
 
 type Props = {
@@ -22,11 +23,22 @@ type Props = {
 
 const MOVE = "450ms cubic-bezier(0.2, 0.7, 0.2, 1)";
 
-const tone: Record<Side, { bg: string; border: string; text: string }> = {
+export const tone: Record<Side, { bg: string; border: string; text: string }> = {
   mom: { bg: "var(--mom-soft)", border: "var(--mom)", text: "color-mix(in srgb, var(--mom) 72%, black)" },
   dad: { bg: "var(--dad-soft)", border: "var(--dad)", text: "color-mix(in srgb, var(--dad) 72%, black)" },
   self: { bg: "var(--self-soft)", border: "var(--self)", text: "color-mix(in srgb, var(--self) 60%, black)" },
 };
+
+/** The pill under a person: their relation and side, or "Owner" for the root. */
+export function pillFor(d: Dictionary, family: Family, relations: Map<string, Relation[]>, id: string, ownTree: boolean) {
+  const ui = d.ui;
+  const person = family.byId.get(id)!;
+  const relation = shortLabel(d, relations.get(id) ?? [], person.gender);
+  if (id === family.rootId) return ownTree ? `${relation} · ${ui.owner}` : ui.owner;
+  if (person.side === "mom") return `${relation} · ${ui.filterMom}`;
+  if (person.side === "dad") return `${relation} · ${ui.filterDad}`;
+  return relation;
+}
 
 /** One person large in the middle, their close family around them (see docs/style*.png). */
 export function FocusView({ lang, family, relations, focusId, editable, ownTree, onFocus, onOpen, onAdd }: Props) {
@@ -81,18 +93,7 @@ export function FocusView({ lang, family, relations, focusId, editable, ownTree,
   };
   const exPartner = (id: string) => center.partners.find((p) => p.id === id)?.status === "ex";
 
-  const rels = relations.get(focusId) ?? [];
-  const relation = shortLabel(d, rels, center.gender);
-  const pill =
-    focusId === family.rootId
-      ? ownTree
-        ? `${relation} · ${ui.owner}`
-        : ui.owner
-      : center.side === "mom"
-        ? `${relation} · ${ui.filterMom}`
-        : center.side === "dad"
-          ? `${relation} · ${ui.filterDad}`
-          : relation;
+  const pill = pillFor(d, family, relations, focusId, ownTree);
 
   return (
     <div
@@ -138,6 +139,7 @@ export function FocusView({ lang, family, relations, focusId, editable, ownTree,
             const name = displayName(person);
             const isCenter = p.role === "center";
             const role = p.role === "partner" && exPartner(p.id) ? ui.partnerEx : roleText[p.role];
+            const click = () => (isCenter ? onOpen() : onFocus(p.id));
             return (
               <div key={p.id} className="focus-move absolute left-0 top-0" style={{ transform: `translate(${p.x}px, ${p.y}px)`, transition: `transform ${MOVE}` }}>
                 <div className="focus-enter relative">
@@ -147,11 +149,20 @@ export function FocusView({ lang, family, relations, focusId, editable, ownTree,
                     strong={isCenter}
                     faded={p.role === "grandparent"}
                     label={`${isCenter ? ui.openDetails : `${name ?? ui.unknownName}${role ? `, ${role}` : ""}`}${person.account ? `, ${ui.hasAccount}` : ""}`}
-                    onClick={() => (isCenter ? onOpen() : onFocus(p.id))}
+                    onClick={click}
                   />
                   {!isCenter && (
-                    <div className="pointer-events-none absolute left-0 -translate-x-1/2 text-center leading-tight" style={{ top: p.size / 2 + 6, width: LABEL_W - 6, opacity: p.role === "grandparent" ? 0.8 : 1 }}>
-                      <p className={`truncate font-display text-[13px] font-semibold ${name ? "text-ink" : "italic text-muted"}`}>{name ?? ui.unknownName}</p>
+                    <div className="absolute left-0 -translate-x-1/2 text-center leading-tight" style={{ top: p.size / 2 + 6, width: LABEL_W - 6, opacity: p.role === "grandparent" ? 0.8 : 1 }}>
+                      {/* Same as clicking the circle, which already carries the label for screen readers. */}
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-hidden
+                        onClick={click}
+                        className={`block w-full truncate font-display text-[13px] font-semibold hover:underline hover:decoration-line hover:underline-offset-2 ${name ? "text-ink" : "italic text-muted"}`}
+                      >
+                        {name ?? ui.unknownName}
+                      </button>
                       {role && <p className="mt-0.5 truncate text-[11px] text-muted">{role}</p>}
                     </div>
                   )}
@@ -163,7 +174,9 @@ export function FocusView({ lang, family, relations, focusId, editable, ownTree,
           {/* Name and relation under the person in the middle */}
           <div key={`name-${focusId}`} className="lines-enter absolute left-0 flex w-80 -translate-x-1/2 flex-col items-center" style={{ top: 56 + 12 }}>
             <h2 className={`font-display text-2xl font-semibold leading-tight ${displayName(center) ? "text-ink" : "italic text-muted"}`}>
-              {displayName(center) ?? ui.unknownName}
+              <button type="button" onClick={onOpen} className="rounded-lg hover:underline hover:decoration-line hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-glow">
+                {displayName(center) ?? ui.unknownName}
+              </button>
             </h2>
             <span className="mt-1.5 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wide" style={{ background: tone[center.side].bg, color: tone[center.side].text }}>
               {pill}

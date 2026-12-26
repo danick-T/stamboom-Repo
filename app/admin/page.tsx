@@ -25,7 +25,7 @@ export default async function AdminPage() {
   return (
     <>
     <TopBar>
-      <LangSwitch lang={lang} label={ui.language} tone="dark" />
+      <LangSwitch lang={lang} label={ui.language} />
       <Link href="/friends" className={barLink}>
         {ui.friends}
       </Link>
