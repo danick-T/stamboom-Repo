@@ -4,7 +4,7 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
 import { CARD_H, CARD_W } from "@/lib/layout";
 import type { Side } from "@/lib/types";
-import { Avatar } from "./Avatar";
+import { AccountDot, Avatar } from "./Avatar";
 
 export type PersonData = {
   label: string;
@@ -14,6 +14,8 @@ export type PersonData = {
   root: boolean;
   photo?: string;
   initial: string | null;
+  /** Linked to an account: the accessible text for the mark ("Has an account"). */
+  account?: string;
   state: "normal" | "dim" | "path" | "selected";
 };
 export type PersonNodeType = Node<PersonData, "person">;
@@ -44,7 +46,10 @@ export const PersonNode = memo(function PersonNode({ data }: NodeProps<PersonNod
       } ${ring} ${data.state === "dim" ? "opacity-30" : "opacity-100"}`}
     >
       <Handle type="target" position={Position.Top} id="t" className={hidden} isConnectable={false} />
-      <Avatar photo={data.photo} name={data.initial} side={data.side} size={42} />
+      <span className="relative shrink-0">
+        <Avatar photo={data.photo} name={data.initial} side={data.side} size={42} />
+        {data.account && <AccountDot label={data.account} size={13} className="-bottom-0.5 -right-0.5" />}
+      </span>
       <div className="min-w-0 flex-1">
         <p className={`truncate font-display text-[15px] leading-tight ${data.placeholder ? "italic text-muted" : "text-ink"}`}>
           {data.label}

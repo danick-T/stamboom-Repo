@@ -16,5 +16,5 @@ export default async function Home() {
   const tree = await getTreeByOwner(user.id);
   if (!tree) return <Welcome lang={lang} defaultName={user.name.split(" ")[0] ?? ""} />;
   const [people, requests] = await Promise.all([loadPeople(tree), countIncoming(user.id)]);
-  return <TreeApp lang={lang} people={people} rootId={tree.rootPersonId} admin={isAdmin(user)} editable requests={requests} />;
+  return <TreeApp lang={lang} people={people} rootId={tree.rootPersonId} admin={isAdmin(user)} role="owner" requests={requests} />;
 }

@@ -1,7 +1,8 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/register", "/forgot-password", "/reset-password", "/check-email"];
+// /join: a join link shows who invites you before you log in (the page checks the session itself).
+const PUBLIC = ["/login", "/register", "/forgot-password", "/reset-password", "/check-email", "/join"];
 
 /**
  * Quick check: no session cookie → go to the login page.

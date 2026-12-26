@@ -80,4 +80,14 @@ export const mails = {
     const e = dictionaries[toLang(lang)].email;
     return sendMail({ to, subject: e.friendSubject, text: e.friendBody(who), button: { label: e.friendButton, url: `${site()}/friends` } });
   },
+  /** Someone invites this account to be `personName` in their tree; they accept on the Friends page. */
+  treeInvite: (to: string, lang: string, who: string, personName: string) => {
+    const e = dictionaries[toLang(lang)].email;
+    return sendMail({
+      to,
+      subject: e.treeInviteSubject(who),
+      text: e.treeInviteBody(who, personName),
+      button: { label: e.treeInviteButton, url: `${site()}/friends` },
+    });
+  },
 };

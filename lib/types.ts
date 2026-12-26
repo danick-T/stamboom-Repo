@@ -30,6 +30,8 @@ export type Person = {
    * this is the account's profile picture (or nothing → initials).
    */
   photo?: string;
+  /** For a linked person: the photo the tree's owner chose (kept for after an unlink). */
+  ownPhoto?: string;
   /** The account linked to this person (a tree member, or the owner on the root). */
   account?: PersonAccount;
 };

@@ -62,3 +62,61 @@ export function ageFrom(birthDate: string | null | undefined, today: Date = new 
   if (today.getUTCMonth() + 1 < m || (today.getUTCMonth() + 1 === m && today.getUTCDate() < d)) age--;
   return age >= 0 && age <= 130 ? age : null;
 }
+
+export type AboutField = "birthDate" | "school" | "city" | "bio";
+export type About = { birthDate: string | null; school: string | null; city: string | null; bio: string | null };
+
+// Control characters and invisible text-direction marks (they can make text look like something else).
+const INVISIBLE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
+/** One line of text: no control characters, single spaces, trimmed; "" for nothing. */
+function oneLine(v: string): string {
+  return v.replace(/[\t\n\r]/g, " ").replace(INVISIBLE, "").replace(/\s+/g, " ").trim();
+}
+
+/** A short text with line breaks: at most 3 empty-ish breaks in a row, no spaces at line ends. */
+function multiLine(v: string): string {
+  return v
+    .replace(/\r\n?/g, "\n")
+    .replace(/\t/g, " ")
+    .replace(INVISIBLE, "")
+    .replace(/[ \u00a0]+\n/g, "\n")
+    .replace(/\n{4,}/g, "\n\n\n")
+    .trim();
+}
+
+/**
+ * The optional "about me" from the browser. Everything may be left empty (→ null).
+ * Refuses (with the field) a text that is too long or a birth date that is not a real, past date.
+ */
+export function cleanAbout(
+  input: unknown,
+  today: Date = new Date(),
+): { ok: true; value: About } | { ok: false; field: AboutField } {
+  const o = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  const value: About = { birthDate: null, school: null, city: null, bio: null };
+
+  const raw = (k: AboutField): string | null | false => {
+    const v = o[k];
+    if (v === undefined || v === null) return null;
+    return typeof v === "string" ? v : false;
+  };
+
+  const date = raw("birthDate");
+  if (date === false) return { ok: false, field: "birthDate" };
+  if (date !== null && date.trim()) {
+    const d = date.trim();
+    if (ageFrom(d, today) === null) return { ok: false, field: "birthDate" };
+    value.birthDate = d;
+  }
+
+  for (const k of ["school", "city", "bio"] as const) {
+    const v = raw(k);
+    if (v === false) return { ok: false, field: k };
+    if (v === null) continue;
+    const t = k === "bio" ? multiLine(v) : oneLine(v);
+    if (t.length > ABOUT_MAX[k]) return { ok: false, field: k };
+    value[k] = t || null;
+  }
+  return { ok: true, value };
+}

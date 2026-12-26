@@ -140,6 +140,21 @@ Photos are made small in the browser (max 480 px) and kept in the database. Only
 
 Every account has a unique username (3 to 30 of a–z, 0–9, `_` and `.`, stored in lowercase). Accounts made before usernames existed are sent to **Profil** (`/profile`) to choose one on their next visit; the same page changes it later.
 
+### Family members in your tree
+
+A relative can join your tree **as the person they are in it**. Open the person and choose **Inviter dans l'arbre**:
+
+- **Lien**: a link to send (WhatsApp, mail…). It works once and for 14 days. Whoever opens it logs in or makes an account and confirms "Oui, c'est moi". Only a scrambled copy (hash) of the link is stored.
+- **Nom d'utilisateur**: search the account; they get an email and accept on **Amis**.
+
+A linked person shows the account's **profile picture** (or initials when there is none) and its profile info (age, school, town, a few words). The name you gave stays. The photo you chose is kept and comes back if you unlink the account.
+
+Rights: everyone starts with **Lecture** (view). You can give **Modification** (edit): they may then add and change people and photos, but only you delete people, send invitations, change rights or unlink accounts. Members find your tree under **Amis → Arbres dont je fais partie**, where they can also leave it.
+
+### Profile
+
+**Profil** (`/profile`) has an optional part **À propos de moi**: a profile picture, birth date (others only see the age), school, town (no exact address) and a few words. Nothing of it is asked when signing up.
+
 ### Manage accounts
 
 Sign in with an admin account: you land on **Gérer les comptes** (`/admin`). You can block an account; it is signed out right away. An admin has no family tree of their own and only sees the trees of friends.

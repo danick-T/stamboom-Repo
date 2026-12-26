@@ -81,7 +81,18 @@ export function NameFields({ ui, initial }: { ui: UI; initial?: { firstName: str
   );
 }
 
-export function ProfileForm({ lang, initial, first }: { lang: Lang; initial: { username: string; firstName: string; lastName: string }; first: boolean }) {
+export function ProfileForm({
+  lang,
+  initial,
+  first,
+  next = null,
+}: {
+  lang: Lang;
+  initial: { username: string; firstName: string; lastName: string };
+  first: boolean;
+  /** Where to go after saving (a checked path on this site, e.g. back to a join link). */
+  next?: string | null;
+}) {
   const ui = dictionaries[lang].ui;
   const router = useRouter();
   const [username, setUsername] = useState(initial.username);
@@ -99,7 +110,7 @@ export function ProfileForm({ lang, initial, first }: { lang: Lang; initial: { u
       const messages = { firstName: ui.errorFirstName, lastName: ui.errorLastName, username: ui.usernameChars, taken: ui.usernameTaken, generic: ui.errorGeneric };
       return setError(messages[r.error]);
     }
-    router.push("/");
+    router.push(next ?? "/");
     router.refresh();
   }
 

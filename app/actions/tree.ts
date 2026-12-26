@@ -1,9 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { canEditTree, canOwnTree } from "@/lib/access";
+import { canEditRole, canManageRole, canOwnTree, type TreeRole } from "@/lib/access";
 import { planAddRelative, type PlanError } from "@/lib/editing";
 import { buildFamily } from "@/lib/family";
+import { roleInTree } from "@/lib/membership";
 import { requireUser } from "@/lib/session";
 import * as trees from "@/lib/trees";
 import { cleanAddRequest, cleanDraft, cleanId, cleanPhoto } from "@/lib/validate";
@@ -18,13 +19,16 @@ async function myTree() {
   return { user, tree };
 }
 
-/** A person in the signed-in user's own tree, or null. */
-async function myPerson(personId: unknown) {
+/**
+ * A person in a tree where the signed-in user has the rights `allowed` asks for
+ * (owner, or a linked editor), or null.
+ */
+async function personWithRights(personId: unknown, allowed: (role: TreeRole | null) => boolean = canEditRole) {
   const id = cleanId(personId);
   if (!id) return null;
-  const { user } = await myTree();
+  const user = await requireUser();
   const owner = await trees.ownerOfPerson(id);
-  if (!owner || !canEditTree(user.id, owner.ownerId)) return null;
+  if (!owner || !allowed(await roleInTree(user.id, owner.treeId))) return null;
   return { id, ...owner };
 }
 
@@ -41,7 +45,16 @@ export async function createMyTree(input: unknown): Promise<ActionResult> {
 export async function addRelative(input: unknown): Promise<ActionResult> {
   const req = cleanAddRequest(input);
   if (!req) return invalid;
-  const { tree } = await myTree();
+  // The tree is the one of the person it is added to; without one, your own tree.
+  const anchor = req.targetId ?? req.viaId ?? req.otherParentId;
+  let tree: trees.TreeRow | null;
+  if (anchor) {
+    const p = await personWithRights(anchor);
+    if (!p) return invalid;
+    tree = await trees.getTreeByOwner(p.ownerId);
+  } else {
+    tree = (await myTree()).tree;
+  }
   if (!tree) return invalid;
   // Planned again here from the database, never from what the browser sent.
   const family = buildFamily(await trees.loadPeople(tree), tree.rootPersonId);
@@ -53,7 +66,7 @@ export async function addRelative(input: unknown): Promise<ActionResult> {
 }
 
 export async function updatePerson(personId: unknown, input: unknown): Promise<ActionResult> {
-  const p = await myPerson(personId);
+  const p = await personWithRights(personId);
   const draft = cleanDraft(input);
   if (!p || !draft) return invalid;
   const o = input as Record<string, unknown>;
@@ -65,15 +78,16 @@ export async function updatePerson(personId: unknown, input: unknown): Promise<A
 }
 
 export async function setPartnerStatus(personId: unknown, partnerId: unknown, status: unknown): Promise<ActionResult> {
-  const [a, b] = [await myPerson(personId), await myPerson(partnerId)];
+  const [a, b] = [await personWithRights(personId), await personWithRights(partnerId)];
   if (!a || !b || a.treeId !== b.treeId || (status !== "current" && status !== "ex")) return invalid;
   await trees.setPartnerStatus(a.id, b.id, status);
   refresh();
   return { ok: true };
 }
 
+/** Only the owner deletes people. */
 export async function deletePerson(personId: unknown): Promise<ActionResult> {
-  const p = await myPerson(personId);
+  const p = await personWithRights(personId, canManageRole);
   if (!p || p.id === p.rootPersonId) return invalid;
   await trees.deletePerson(p.id);
   refresh();
@@ -81,7 +95,7 @@ export async function deletePerson(personId: unknown): Promise<ActionResult> {
 }
 
 export async function setPhoto(personId: unknown, dataUrl: unknown): Promise<ActionResult> {
-  const p = await myPerson(personId);
+  const p = await personWithRights(personId);
   if (!p) return invalid;
   const photo = cleanPhoto(dataUrl);
   if (!photo) return { ok: false, error: "photo" };
@@ -91,7 +105,7 @@ export async function setPhoto(personId: unknown, dataUrl: unknown): Promise<Act
 }
 
 export async function removePhoto(personId: unknown): Promise<ActionResult> {
-  const p = await myPerson(personId);
+  const p = await personWithRights(personId);
   if (!p) return invalid;
   await trees.removePhoto(p.id);
   refresh();

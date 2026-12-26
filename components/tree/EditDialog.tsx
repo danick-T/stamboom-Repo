@@ -10,9 +10,17 @@ import type { Lang, Person } from "@/lib/types";
 import { errorText } from "./AddDialog";
 import { draftFromForm, formFromPerson, formReady, PersonFields, PhotoPicker, type PhotoChange } from "./PersonFields";
 
-type Props = { lang: Lang; family: Family; person: Person; onClose: () => void; onDeleted: () => void };
+type Props = {
+  lang: Lang;
+  family: Family;
+  person: Person;
+  /** The tree's owner: only they may delete people. */
+  manage: boolean;
+  onClose: () => void;
+  onDeleted: () => void;
+};
 
-export function EditDialog({ lang, family, person, onClose, onDeleted }: Props) {
+export function EditDialog({ lang, family, person, manage, onClose, onDeleted }: Props) {
   const d = dictionaries[lang];
   const ui = d.ui;
   const isRoot = person.id === family.rootId;
@@ -54,7 +62,14 @@ export function EditDialog({ lang, family, person, onClose, onDeleted }: Props) 
   return (
     <Modal title={`${ui.edit} · ${name}`} onClose={onClose} closeLabel={ui.close}>
       <PersonFields d={d} form={form} onChange={setForm} canBeUnknown={!isRoot} />
-      <PhotoPicker d={d} current={person.photo} change={photo} onChange={setPhotoChange} />
+      {/* A linked account shows its own picture; a photo chosen here is kept for after an unlink. */}
+      <PhotoPicker d={d} current={person.account ? person.ownPhoto : person.photo} change={photo} onChange={setPhotoChange} />
+      {person.account && (
+        <p className="-mt-2 mb-4 flex items-center gap-1.5 text-sm text-muted">
+          <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-white bg-leaf" />
+          {ui.photoFromProfile}
+        </p>
+      )}
 
       {partners.length > 0 && (
         <div className="mb-4">
@@ -95,9 +110,10 @@ export function EditDialog({ lang, family, person, onClose, onDeleted }: Props) 
 
       {error && <Notice kind="error">{error}</Notice>}
 
-      {confirmDelete ? (
+      {manage && confirmDelete ? (
         <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
           <p className="mb-3">{ui.deleteConfirm(name)}</p>
+          {person.account && <p className="mb-3 font-semibold">{ui.deleteLinkedWarning}</p>}
           <div className="flex gap-2">
             <button type="button" disabled={busy} onClick={remove} className="rounded-xl bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800 disabled:opacity-50">
               {ui.deleteYes}
@@ -110,7 +126,7 @@ export function EditDialog({ lang, family, person, onClose, onDeleted }: Props) 
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        {!isRoot && !confirmDelete && (
+        {manage && !isRoot && !confirmDelete && (
           <button type="button" onClick={() => setConfirmDelete(true)} className="mr-auto rounded-xl px-3 py-2.5 text-sm text-red-800 hover:bg-red-50">
             {ui.deletePerson}
           </button>

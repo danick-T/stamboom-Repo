@@ -22,7 +22,7 @@ function errorText(ui: (typeof dictionaries)["fr"]["ui"], error: Err) {
   return ui.errorGeneric;
 }
 
-function GoogleButton({ label, soon }: { label: string; soon?: string }) {
+function GoogleButton({ label, soon, next }: { label: string; soon?: string; next?: string | null }) {
   const [busy, setBusy] = useState(false);
   return (
     <>
@@ -34,7 +34,7 @@ function GoogleButton({ label, soon }: { label: string; soon?: string }) {
       className={soon ? "cursor-not-allowed grayscale" : ""}
       onClick={async () => {
         setBusy(true);
-        await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+        await authClient.signIn.social({ provider: "google", callbackURL: next ?? "/" });
       }}
     >
       <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden>
@@ -64,7 +64,10 @@ function Divider({ label }: { label: string }) {
   );
 }
 
-export function LoginForm({ lang, google }: { lang: Lang; google: "open" | "soon" | "off" }) {
+/** `?next=` for the other auth pages; `next` was already checked with safeNext on the server. */
+const withNext = (path: string, next?: string | null) => (next ? `${path}?next=${encodeURIComponent(next)}` : path);
+
+export function LoginForm({ lang, google, next }: { lang: Lang; google: "open" | "soon" | "off"; next?: string | null }) {
   const ui = dictionaries[lang].ui;
   const router = useRouter();
   const params = useSearchParams();
@@ -84,7 +87,7 @@ export function LoginForm({ lang, google }: { lang: Lang; google: "open" | "soon
       : await authClient.signIn.username({ username: id.replace(/^@/, ""), password });
     setBusy(false);
     if (error) return setError(errorText(ui, error));
-    router.push("/");
+    router.push(next ?? "/");
     router.refresh();
   }
 
@@ -94,7 +97,7 @@ export function LoginForm({ lang, google }: { lang: Lang; google: "open" | "soon
       {error && <Notice kind="error">{error}</Notice>}
       {google !== "off" && (
         <>
-          <GoogleButton label={ui.continueWithGoogle} soon={google === "soon" ? ui.googleSoon : undefined} />
+          <GoogleButton label={ui.continueWithGoogle} soon={google === "soon" ? ui.googleSoon : undefined} next={next} />
           <Divider label={ui.or} />
         </>
       )}
@@ -112,7 +115,7 @@ export function LoginForm({ lang, google }: { lang: Lang; google: "open" | "soon
       </form>
       <p className="mt-5 text-center text-sm text-muted">
         {ui.noAccount}{" "}
-        <Link href="/register" className="font-semibold text-ink underline-offset-2 hover:underline">
+        <Link href={withNext("/register", next)} className="font-semibold text-ink underline-offset-2 hover:underline">
           {ui.register}
         </Link>
       </p>
@@ -120,7 +123,7 @@ export function LoginForm({ lang, google }: { lang: Lang; google: "open" | "soon
   );
 }
 
-export function RegisterForm({ lang, google }: { lang: Lang; google: "open" | "soon" | "off" }) {
+export function RegisterForm({ lang, google, next }: { lang: Lang; google: "open" | "soon" | "off"; next?: string | null }) {
   const ui = dictionaries[lang].ui;
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -146,11 +149,12 @@ export function RegisterForm({ lang, google }: { lang: Lang; google: "open" | "s
       username: username.trim().replace(/^@/, "").toLowerCase(),
       email: String(form.get("email")).trim(),
       password,
-      callbackURL: "/",
+      // The link in the confirmation email comes back here.
+      callbackURL: next ?? "/",
     });
     setBusy(false);
     if (error) return setError(errorText(ui, error));
-    router.push("/check-email");
+    router.push(withNext("/check-email", next));
   }
 
   return (
@@ -158,7 +162,7 @@ export function RegisterForm({ lang, google }: { lang: Lang; google: "open" | "s
       {error && <Notice kind="error">{error}</Notice>}
       {google !== "off" && (
         <>
-          <GoogleButton label={ui.continueWithGoogle} soon={google === "soon" ? ui.googleSoon : undefined} />
+          <GoogleButton label={ui.continueWithGoogle} soon={google === "soon" ? ui.googleSoon : undefined} next={next} />
           <Divider label={ui.or} />
         </>
       )}
@@ -195,7 +199,7 @@ export function RegisterForm({ lang, google }: { lang: Lang; google: "open" | "s
       </form>
       <p className="mt-5 text-center text-sm text-muted">
         {ui.haveAccount}{" "}
-        <Link href="/login" className="font-semibold text-ink underline-offset-2 hover:underline">
+        <Link href={withNext("/login", next)} className="font-semibold text-ink underline-offset-2 hover:underline">
           {ui.login}
         </Link>
       </p>

@@ -3,9 +3,10 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { isRef, type Plan } from "./editing";
 import { withSides } from "./family";
-import type { Gender, Partner, Person, PersonDraft } from "./types";
+import { ageFrom } from "./profile";
+import type { Gender, Partner, Person, PersonAccount, PersonDraft } from "./types";
 
-const { tree, person, parentLink, partnership, personPhoto, friendship } = schema;
+const { tree, person, parentLink, partnership, personPhoto, friendship, treeMember, user, profilePhoto } = schema;
 
 export type TreeRow = typeof tree.$inferSelect;
 
@@ -19,13 +20,14 @@ export async function loadPeople(t: TreeRow): Promise<Person[]> {
   const rows = await db.select().from(person).where(eq(person.treeId, t.id));
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
-  const [links, couples, photos] = await Promise.all([
+  const [links, couples, photos, accounts] = await Promise.all([
     db.select().from(parentLink).where(inArray(parentLink.childId, ids)),
     db.select().from(partnership).where(inArray(partnership.aId, ids)),
     db
       .select({ personId: personPhoto.personId, updatedAt: personPhoto.updatedAt })
       .from(personPhoto)
       .where(inArray(personPhoto.personId, ids)),
+    loadAccounts(t),
   ]);
   const parents = new Map<string, string[]>();
   for (const l of links) parents.set(l.childId, [...(parents.get(l.childId) ?? []), l.parentId]);
@@ -51,7 +53,56 @@ export async function loadPeople(t: TreeRow): Promise<Person[]> {
     uncertain: r.uncertain || undefined,
     photo: photo.get(r.id),
   }));
+  // A linked account brings its own picture (or none → initials); the owner's photo stays stored for after an unlink.
+  for (const p of list) {
+    const a = accounts.get(p.id);
+    if (!a) continue;
+    p.account = a.account;
+    p.ownPhoto = p.photo;
+    p.photo = a.avatar;
+  }
   return withSides(list, t.rootPersonId);
+}
+
+const accountColumns = {
+  userId: user.id,
+  username: user.username,
+  name: user.name,
+  birthDate: user.birthDate,
+  school: user.school,
+  city: user.city,
+  bio: user.bio,
+  avatarAt: profilePhoto.updatedAt,
+};
+
+type AccountRow = { userId: string; username: string | null; name: string; birthDate: string | null; school: string | null; city: string | null; bio: string | null; avatarAt: Date | null };
+
+/** The accounts linked to people in a tree (members, and the owner on the root), by person id. */
+async function loadAccounts(t: TreeRow): Promise<Map<string, { account: PersonAccount; avatar: string | undefined }>> {
+  const [members, owners] = await Promise.all([
+    db
+      .select({ ...accountColumns, personId: treeMember.personId, role: treeMember.role })
+      .from(treeMember)
+      .innerJoin(user, eq(user.id, treeMember.userId))
+      .leftJoin(profilePhoto, eq(profilePhoto.userId, treeMember.userId))
+      .where(eq(treeMember.treeId, t.id)),
+    db.select(accountColumns).from(user).leftJoin(profilePhoto, eq(profilePhoto.userId, user.id)).where(eq(user.id, t.ownerId)).limit(1),
+  ]);
+  const out = new Map<string, { account: PersonAccount; avatar: string | undefined }>();
+  for (const m of members) out.set(m.personId, toAccount(m, m.role === "editor" ? "editor" : "viewer"));
+  if (owners[0]) out.set(t.rootPersonId, toAccount(owners[0], "owner"));
+  return out;
+}
+
+function toAccount(r: AccountRow, role: PersonAccount["role"]): { account: PersonAccount; avatar: string | undefined } {
+  // Never the birth date itself: only the age leaves the server.
+  const age = ageFrom(r.birthDate);
+  const account: PersonAccount = { userId: r.userId, username: r.username, fullName: r.name, role };
+  if (age !== null) account.age = age;
+  if (r.school) account.school = r.school;
+  if (r.city) account.city = r.city;
+  if (r.bio) account.bio = r.bio;
+  return { account, avatar: r.avatarAt ? `/api/avatar/${r.userId}?v=${r.avatarAt.getTime()}` : undefined };
 }
 
 export const toGender = (g: string): Gender => (g === "m" || g === "f" ? g : "u");
